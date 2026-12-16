@@ -16,6 +16,7 @@ import type {
   PublicAppointmentView,
   PublicOrganization,
   Service,
+  WaitlistEntry,
 } from "@/types/database";
 
 export async function getPublicOrganizationBySlug(
@@ -100,6 +101,7 @@ export interface DashboardData {
   availabilityOverrides: AvailabilityOverride[];
   appointments: Appointment[];
   appointmentEvents: AppointmentEvent[];
+  waitlistEntries: WaitlistEntry[];
 }
 
 export async function getDashboardData(): Promise<DashboardData | null> {
@@ -118,6 +120,9 @@ export async function getDashboardData(): Promise<DashboardData | null> {
         a.starts_at.localeCompare(b.starts_at)
       ),
       appointmentEvents: [...(state.appointmentEvents ?? [])].slice(0, 30),
+      waitlistEntries: [...(state.waitlistEntries ?? [])].sort((a, b) =>
+        a.preferred_date.localeCompare(b.preferred_date)
+      ),
     };
   }
 
@@ -142,35 +147,47 @@ export async function getDashboardData(): Promise<DashboardData | null> {
     return null;
   }
 
-  const [servicesRes, rulesRes, overridesRes, appointmentsRes, eventsRes] =
-    await Promise.all([
-      supabase
-        .from("services")
-        .select("*")
-        .eq("organization_id", org.id)
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("availability_rules")
-        .select("*")
-        .eq("organization_id", org.id)
-        .order("day_of_week", { ascending: true }),
-      supabase
-        .from("availability_overrides")
-        .select("*")
-        .eq("organization_id", org.id)
-        .order("override_date", { ascending: true }),
-      supabase
-        .from("appointments")
-        .select("*, services(name, price_cents)")
-        .eq("organization_id", org.id)
-        .order("starts_at", { ascending: true }),
-      supabase
-        .from("appointment_events")
-        .select("*")
-        .eq("organization_id", org.id)
-        .order("created_at", { ascending: false })
-        .limit(30),
-    ]);
+  const [
+    servicesRes,
+    rulesRes,
+    overridesRes,
+    appointmentsRes,
+    eventsRes,
+    waitlistRes,
+  ] = await Promise.all([
+    supabase
+      .from("services")
+      .select("*")
+      .eq("organization_id", org.id)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("availability_rules")
+      .select("*")
+      .eq("organization_id", org.id)
+      .order("day_of_week", { ascending: true }),
+    supabase
+      .from("availability_overrides")
+      .select("*")
+      .eq("organization_id", org.id)
+      .order("override_date", { ascending: true }),
+    supabase
+      .from("appointments")
+      .select("*, services(name, price_cents)")
+      .eq("organization_id", org.id)
+      .order("starts_at", { ascending: true }),
+    supabase
+      .from("appointment_events")
+      .select("*")
+      .eq("organization_id", org.id)
+      .order("created_at", { ascending: false })
+      .limit(30),
+    supabase
+      .from("waitlist_entries")
+      .select("*, services(name)")
+      .eq("organization_id", org.id)
+      .order("preferred_date", { ascending: true })
+      .order("created_at", { ascending: true }),
+  ]);
 
   const rawRules = (rulesRes.data ?? []) as AvailabilityRule[];
   const fullWeekRules: AvailabilityRule[] = Array.from({ length: 7 }, (_, day) => {
@@ -234,5 +251,21 @@ export async function getDashboardData(): Promise<DashboardData | null> {
     availabilityOverrides: overrides,
     appointments,
     appointmentEvents: (eventsRes.data ?? []) as AppointmentEvent[],
+    waitlistEntries: (waitlistRes.data ?? []).map((row) => {
+      const typed = row as WaitlistEntry & { services?: { name?: string } | null };
+      return {
+        id: typed.id,
+        organization_id: typed.organization_id,
+        service_id: typed.service_id,
+        service_name: typed.services?.name ?? "Serviço",
+        preferred_date: String(typed.preferred_date).slice(0, 10),
+        customer_name: typed.customer_name,
+        customer_email: typed.customer_email,
+        customer_phone: typed.customer_phone,
+        status: typed.status,
+        notified_at: typed.notified_at,
+        created_at: typed.created_at,
+      };
+    }),
   };
 }

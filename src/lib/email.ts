@@ -71,3 +71,57 @@ export async function sendBookingConfirmationEmail(
 
   return { sent: true };
 }
+
+interface WaitlistOpeningEmailParams {
+  to: string;
+  customerName: string;
+  organizationName: string;
+  organizationSlug: string;
+  serviceName: string;
+  preferredDate: string;
+}
+
+export async function sendWaitlistOpeningEmail(
+  params: WaitlistOpeningEmailParams
+): Promise<{ sent: boolean; skipped?: boolean }> {
+  const appUrl = getAppUrl();
+  const bookingUrl = `${appUrl}/agendar/${params.organizationSlug}`;
+  const formattedDate = params.preferredDate.split("-").reverse().join("/");
+
+  if (!isResendConfigured()) {
+    console.info(
+      `[Resend skipped - no API key] Waitlist opening for ${params.to}: ${params.serviceName} on ${formattedDate} | Book: ${bookingUrl}`
+    );
+    return { sent: false, skipped: true };
+  }
+
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const from =
+    process.env.RESEND_FROM_EMAIL || "AgendaFlow <onboarding@resend.dev>";
+
+  const { error } = await resend.emails.send({
+    from,
+    to: params.to,
+    subject: `Vaga liberada em ${formattedDate} — ${params.organizationName}`,
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #0f172a;">
+        <h2 style="margin: 0 0 12px; font-size: 20px;">Uma vaga acabou de abrir!</h2>
+        <p style="margin: 0 0 16px; color: #475569;">Olá, <strong>${params.customerName}</strong>.</p>
+        <p style="margin: 0 0 16px; color: #475569;">
+          Houve um cancelamento em <strong>${formattedDate}</strong> na <strong>${params.organizationName}</strong>
+          para o serviço <strong>${params.serviceName}</strong>.
+        </p>
+        <a href="${bookingUrl}" style="display: inline-block; background: #059669; color: #ffffff; text-decoration: none; padding: 12px 18px; border-radius: 8px; font-size: 14px; font-weight: 600;">
+          Garantir horário agora
+        </a>
+      </div>
+    `,
+  });
+
+  if (error) {
+    console.error("[Resend] Failed to send waitlist email:", error);
+    return { sent: false };
+  }
+
+  return { sent: true };
+}

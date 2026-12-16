@@ -140,3 +140,21 @@ export const signupSchema = z.object({
 });
 
 export type SignupInput = z.infer<typeof signupSchema>;
+
+export const waitlistSchema = z.object({
+  orgSlug: z.string().min(2).max(100),
+  serviceId: z
+    .string()
+    .regex(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+      "Serviço inválido"
+    ),
+  preferredDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida (YYYY-MM-DD)"),
+  customerName: z.string().trim().min(2, "Informe seu nome completo").max(120),
+  customerEmail: z.string().trim().email("Informe um e-mail válido").max(160),
+  customerPhone: z.string().trim().max(30).optional().or(z.literal("")),
+});
+
+export type WaitlistInput = z.infer<typeof waitlistSchema>;

@@ -128,3 +128,20 @@ export interface AppointmentEvent {
   metadata: Record<string, unknown>;
   created_at: string;
 }
+
+export type WaitlistStatus = "waiting" | "notified" | "booked" | "cancelled";
+
+export interface WaitlistEntry {
+  id: string;
+  organization_id: string;
+  service_id: string;
+  service_name?: string;
+  /** Format: YYYY-MM-DD */
+  preferred_date: string;
+  customer_name: string;
+  customer_email: string;
+  customer_phone: string | null;
+  status: WaitlistStatus;
+  notified_at: string | null;
+  created_at: string;
+}

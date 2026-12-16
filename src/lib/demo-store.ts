@@ -11,6 +11,8 @@ import type {
   PublicAppointmentView,
   PublicOrganization,
   Service,
+  WaitlistEntry,
+  WaitlistStatus,
 } from "@/types/database";
 
 interface DemoState {
@@ -20,6 +22,7 @@ interface DemoState {
   availabilityOverrides: AvailabilityOverride[];
   appointments: Appointment[];
   appointmentEvents: AppointmentEvent[];
+  waitlistEntries: WaitlistEntry[];
 }
 
 const DEMO_ORG_ID = "22222222-2222-4222-8222-222222222222";
@@ -198,21 +201,36 @@ function createInitialDemoState(): DemoState {
         created_at: nowIso,
       },
     ],
+    waitlistEntries: [
+      {
+        id: "88888888-8888-4888-8888-888888888881",
+        organization_id: DEMO_ORG_ID,
+        service_id: "33333333-3333-4333-8333-333333333331",
+        service_name: "Consulta Inicial",
+        preferred_date: format(sampleStart1, "yyyy-MM-dd"),
+        customer_name: "Fernanda Alves",
+        customer_email: "fernanda.alves@example.com",
+        customer_phone: "(11) 96666-4321",
+        status: "waiting",
+        notified_at: null,
+        created_at: nowIso,
+      },
+    ],
   };
 }
 
 const globalForDemo = globalThis as unknown as {
-  __agendaFlowDemoV4?: DemoState;
+  __agendaFlowDemoV5?: DemoState;
 };
 
 export function getDemoState(): DemoState {
   if (
-    !globalForDemo.__agendaFlowDemoV4 ||
-    !Array.isArray(globalForDemo.__agendaFlowDemoV4.appointmentEvents)
+    !globalForDemo.__agendaFlowDemoV5 ||
+    !Array.isArray(globalForDemo.__agendaFlowDemoV5.waitlistEntries)
   ) {
-    globalForDemo.__agendaFlowDemoV4 = createInitialDemoState();
+    globalForDemo.__agendaFlowDemoV5 = createInitialDemoState();
   }
-  return globalForDemo.__agendaFlowDemoV4;
+  return globalForDemo.__agendaFlowDemoV5;
 }
 
 export function getDemoPublicOrganization(slug: string): PublicOrganization | null {
@@ -495,4 +513,72 @@ export function rescheduleDemoAppointmentByToken(
   });
 
   return { ok: true, starts_at: apt.starts_at, ends_at: apt.ends_at };
+}
+
+export function joinDemoWaitlist(input: {
+  orgSlug: string;
+  serviceId: string;
+  preferredDate: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone?: string;
+}): { ok: true; entry: WaitlistEntry } | { ok: false; error: string } {
+  const state = getDemoState();
+  if (state.organization.slug !== input.orgSlug) {
+    return { ok: false, error: "Organização não encontrada." };
+  }
+  const service = state.services.find((s) => s.id === input.serviceId && s.active);
+  if (!service) {
+    return { ok: false, error: "Serviço não encontrado." };
+  }
+
+  const entry: WaitlistEntry = {
+    id: crypto.randomUUID(),
+    organization_id: state.organization.id,
+    service_id: service.id,
+    service_name: service.name,
+    preferred_date: input.preferredDate,
+    customer_name: input.customerName.trim(),
+    customer_email: input.customerEmail.trim().toLowerCase(),
+    customer_phone: input.customerPhone?.trim() || null,
+    status: "waiting",
+    notified_at: null,
+    created_at: new Date().toISOString(),
+  };
+
+  state.waitlistEntries.push(entry);
+  return { ok: true, entry };
+}
+
+export function popDemoNextWaitlist(preferredDate: string): {
+  entry: WaitlistEntry;
+  orgName: string;
+  orgSlug: string;
+} | null {
+  const state = getDemoState();
+  const next = state.waitlistEntries.find(
+    (w) => w.preferred_date === preferredDate && w.status === "waiting"
+  );
+  if (!next) return null;
+  next.status = "notified";
+  next.notified_at = new Date().toISOString();
+  return {
+    entry: next,
+    orgName: state.organization.name,
+    orgSlug: state.organization.slug,
+  };
+}
+
+export function updateDemoWaitlistStatus(
+  entryId: string,
+  status: WaitlistStatus
+): boolean {
+  const state = getDemoState();
+  const target = state.waitlistEntries.find((w) => w.id === entryId);
+  if (!target) return false;
+  target.status = status;
+  if (status === "notified") {
+    target.notified_at = new Date().toISOString();
+  }
+  return true;
 }

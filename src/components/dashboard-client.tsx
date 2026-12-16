@@ -22,11 +22,19 @@ import {
   TrendingUp,
   History,
   QrCode,
+  CalendarDays,
+  List,
+  Users,
 } from "lucide-react";
 import { AuditTimeline } from "@/components/audit-timeline";
 import { ShareEmbedPanel } from "@/components/share-embed-panel";
+import { WeeklyCalendar } from "@/components/weekly-calendar";
 import type { DashboardData } from "@/lib/queries";
-import type { AppointmentStatus, AvailabilityRule } from "@/types/database";
+import type {
+  AppointmentStatus,
+  AvailabilityRule,
+  WaitlistStatus,
+} from "@/types/database";
 import {
   createServiceAction,
   createStripeCheckoutAction,
@@ -36,6 +44,7 @@ import {
   updateAppointmentStatusAction,
   updateAvailabilityAction,
   updateOrganizationAction,
+  updateWaitlistStatusAction,
   upsertAvailabilityOverrideAction,
 } from "@/app/actions/dashboard";
 import { signOutAction } from "@/app/actions/auth";
@@ -55,6 +64,7 @@ import { Label } from "@/components/ui/label";
 
 type TabId =
   | "appointments"
+  | "waitlist"
   | "services"
   | "availability"
   | "overrides"
@@ -71,7 +81,8 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
   } | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  // Agenda filters
+  // Agenda filters & view mode
+  const [agendaView, setAgendaView] = useState<"calendar" | "list">("calendar");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | AppointmentStatus>("all");
 
@@ -164,7 +175,28 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
       if (!res.ok) {
         setFeedback({ type: "err", text: res.error ?? "Erro ao atualizar status." });
       } else {
-        setFeedback({ type: "ok", text: "Status do agendamento atualizado." });
+        setFeedback({
+          type: "ok",
+          text:
+            status === "cancelled"
+              ? "Agendamento cancelado (horário liberado e fila de espera verificada)."
+              : "Status do agendamento atualizado.",
+        });
+      }
+    });
+  };
+
+  const handleWaitlistStatusChange = (
+    entryId: string,
+    status: WaitlistStatus
+  ) => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await updateWaitlistStatusAction(entryId, status);
+      if (!res.ok) {
+        setFeedback({ type: "err", text: res.error ?? "Erro ao atualizar fila." });
+      } else {
+        setFeedback({ type: "ok", text: "Lista de espera atualizada." });
       }
     });
   };
@@ -395,7 +427,12 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
         {/* Navigation Tabs */}
         <div className="mb-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
           {[
-            { id: "appointments" as const, label: "Agendamentos", icon: CalendarCheck },
+            { id: "appointments" as const, label: "Agenda", icon: CalendarCheck },
+            {
+              id: "waitlist" as const,
+              label: `Lista de Espera (${initialData.waitlistEntries.filter((w) => w.status === "waiting").length})`,
+              icon: Users,
+            },
             { id: "services" as const, label: "Serviços", icon: Briefcase },
             { id: "availability" as const, label: "Disponibilidade", icon: Clock },
             { id: "overrides" as const, label: "Bloqueios / Feriados", icon: CalendarOff },
@@ -443,6 +480,32 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
+                    <button
+                      type="button"
+                      onClick={() => setAgendaView("calendar")}
+                      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer ${
+                        agendaView === "calendar"
+                          ? "bg-white text-slate-900 shadow-xs"
+                          : "text-slate-500 hover:text-slate-900"
+                      }`}
+                    >
+                      <CalendarDays className="h-3.5 w-3.5" />
+                      Calendário
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAgendaView("list")}
+                      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer ${
+                        agendaView === "list"
+                          ? "bg-white text-slate-900 shadow-xs"
+                          : "text-slate-500 hover:text-slate-900"
+                      }`}
+                    >
+                      <List className="h-3.5 w-3.5" />
+                      Lista
+                    </button>
+                  </div>
                   <div className="relative">
                     <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                     <Input
@@ -468,7 +531,14 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
               </div>
             </CardHeader>
             <CardContent>
-              {filteredAppointments.length === 0 ? (
+              {agendaView === "calendar" ? (
+                <WeeklyCalendar
+                  appointments={filteredAppointments}
+                  timezone={initialData.organization.timezone}
+                  onStatusChange={handleStatusChange}
+                  isPending={isPending}
+                />
+              ) : filteredAppointments.length === 0 ? (
                 <p className="py-8 text-center text-sm text-slate-500">
                   Nenhum agendamento encontrado com os filtros atuais.
                 </p>
@@ -549,6 +619,95 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                           </>
                         )}
                       </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* TAB 1B: Waitlist */}
+        {activeTab === "waitlist" && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Lista de Espera Inteligente (FIFO)</CardTitle>
+              <CardDescription>
+                Quando um cliente cancela um horário, o primeiro da fila para aquela data é
+                notificado automaticamente via <code className="text-xs">FOR UPDATE SKIP LOCKED</code>.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {initialData.waitlistEntries.length === 0 ? (
+                <p className="py-8 text-center text-sm text-slate-500">
+                  Ninguém na lista de espera no momento.
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {initialData.waitlistEntries.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="flex flex-wrap items-center justify-between gap-4 py-4"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-slate-900">
+                            {entry.customer_name}
+                          </span>
+                          <Badge
+                            variant={
+                              entry.status === "waiting"
+                                ? "warning"
+                                : entry.status === "notified"
+                                ? "success"
+                                : entry.status === "booked"
+                                ? "secondary"
+                                : "destructive"
+                            }
+                          >
+                            {entry.status === "waiting"
+                              ? "Aguardando"
+                              : entry.status === "notified"
+                              ? "Notificado"
+                              : entry.status === "booked"
+                              ? "Agendado"
+                              : "Cancelado"}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-slate-600">
+                          {entry.service_name} · Data desejada:{" "}
+                          <strong>
+                            {entry.preferred_date.split("-").reverse().join("/")}
+                          </strong>
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {entry.customer_email}
+                          {entry.customer_phone ? ` · ${entry.customer_phone}` : ""}
+                        </p>
+                      </div>
+
+                      {entry.status !== "cancelled" && entry.status !== "booked" && (
+                        <div className="flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={isPending}
+                            onClick={() => handleWaitlistStatusChange(entry.id, "booked")}
+                          >
+                            Marcar agendado
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={isPending}
+                            onClick={() =>
+                              handleWaitlistStatusChange(entry.id, "cancelled")
+                            }
+                          >
+                            Remover
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

@@ -3,7 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { getAppUrl, isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
-import { getDemoState, updateDemoAppointmentStatus } from "@/lib/demo-store";
+import {
+  getDemoState,
+  popDemoNextWaitlist,
+  updateDemoAppointmentStatus,
+  updateDemoWaitlistStatus,
+} from "@/lib/demo-store";
+import { sendWaitlistOpeningEmail } from "@/lib/email";
+import { formatInTimezone } from "@/lib/slots";
 import { getStripeClient } from "@/lib/stripe";
 import {
   availabilityOverrideSchema,
@@ -13,7 +20,11 @@ import {
   type AvailabilityOverrideInput,
   type ServiceInput,
 } from "@/lib/validations";
-import type { AppointmentStatus, AvailabilityRule } from "@/types/database";
+import type {
+  AppointmentStatus,
+  AvailabilityRule,
+  WaitlistStatus,
+} from "@/types/database";
 
 export interface ActionResponse {
   ok: boolean;
@@ -320,19 +331,110 @@ export async function updateAppointmentStatusAction(
   status: AppointmentStatus
 ): Promise<ActionResponse> {
   if (!isSupabaseConfigured()) {
+    const state = getDemoState();
+    const target = state.appointments.find((a) => a.id === appointmentId);
     const updated = updateDemoAppointmentStatus(appointmentId, status);
     if (!updated) return { ok: false, error: "Agendamento não encontrado." };
-    const state = getDemoState();
+
+    if (status === "cancelled" && target) {
+      const dateStr = formatInTimezone(
+        target.starts_at,
+        state.organization.timezone,
+        "yyyy-MM-dd"
+      );
+      const popped = popDemoNextWaitlist(dateStr);
+      if (popped) {
+        await sendWaitlistOpeningEmail({
+          to: popped.entry.customer_email,
+          customerName: popped.entry.customer_name,
+          organizationName: popped.orgName,
+          organizationSlug: popped.orgSlug,
+          serviceName: popped.entry.service_name ?? "Serviço",
+          preferredDate: popped.entry.preferred_date,
+        });
+      }
+    }
+
     revalidatePath("/dashboard");
     revalidatePath(`/agendar/${state.organization.slug}`);
     return { ok: true };
   }
 
   const supabase = await createClient();
+  const { data: aptRow } = await supabase
+    .from("appointments")
+    .select("organization_id, starts_at, organizations(timezone)")
+    .eq("id", appointmentId)
+    .maybeSingle();
+
   const { error } = await supabase
     .from("appointments")
     .update({ status })
     .eq("id", appointmentId);
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  if (status === "cancelled" && aptRow) {
+    const typed = aptRow as {
+      organization_id: string;
+      starts_at: string;
+      organizations?: { timezone?: string } | { timezone?: string }[] | null;
+    };
+    const tz = Array.isArray(typed.organizations)
+      ? typed.organizations[0]?.timezone ?? "America/Sao_Paulo"
+      : typed.organizations?.timezone ?? "America/Sao_Paulo";
+    const dateStr = formatInTimezone(typed.starts_at, tz, "yyyy-MM-dd");
+    const { data: popped } = await supabase.rpc("pop_next_waitlist_entry", {
+      p_organization_id: typed.organization_id,
+      p_preferred_date: dateStr,
+    });
+    if (popped) {
+      const next = popped as {
+        customer_name: string;
+        customer_email: string;
+        preferred_date: string;
+        service_name: string;
+        organization_name: string;
+        organization_slug: string;
+      };
+      await sendWaitlistOpeningEmail({
+        to: next.customer_email,
+        customerName: next.customer_name,
+        organizationName: next.organization_name,
+        organizationSlug: next.organization_slug,
+        serviceName: next.service_name,
+        preferredDate: next.preferred_date,
+      });
+    }
+  }
+
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+export async function updateWaitlistStatusAction(
+  entryId: string,
+  status: WaitlistStatus
+): Promise<ActionResponse> {
+  if (!isSupabaseConfigured()) {
+    const ok = updateDemoWaitlistStatus(entryId, status);
+    if (!ok) return { ok: false, error: "Registro não encontrado." };
+    revalidatePath("/dashboard");
+    return { ok: true };
+  }
+
+  const supabase = await createClient();
+  const payload: Record<string, unknown> = { status };
+  if (status === "notified") {
+    payload.notified_at = new Date().toISOString();
+  }
+
+  const { error } = await supabase
+    .from("waitlist_entries")
+    .update(payload)
+    .eq("id", entryId);
 
   if (error) {
     return { ok: false, error: error.message };

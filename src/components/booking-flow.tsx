@@ -21,6 +21,7 @@ import { z } from "zod";
 import {
   createBookingAction,
   getBusySlotsForDateAction,
+  joinWaitlistAction,
 } from "@/app/actions/booking";
 import {
   calculateAvailableSlots,
@@ -72,6 +73,13 @@ export function BookingFlow({
   const [loadingSlots, startSlotsTransition] = useTransition();
   const [submitting, startSubmitTransition] = useTransition();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showWaitlistForm, setShowWaitlistForm] = useState(false);
+  const [waitlistName, setWaitlistName] = useState("");
+  const [waitlistEmail, setWaitlistEmail] = useState("");
+  const [waitlistPhone, setWaitlistPhone] = useState("");
+  const [waitlistSuccess, setWaitlistSuccess] = useState(false);
+  const [waitlistError, setWaitlistError] = useState<string | null>(null);
+  const [joiningWaitlist, startWaitlistTransition] = useTransition();
   const [confirmedBooking, setConfirmedBooking] = useState<{
     id: string;
     cancellationToken: string;
@@ -154,6 +162,8 @@ export function BookingFlow({
     setSelectedDateStr(newDateStr);
     setSelectedSlot(null);
     setErrorMessage(null);
+    setWaitlistSuccess(false);
+    setWaitlistError(null);
 
     startSlotsTransition(async () => {
       const slots = await getBusySlotsForDateAction(
@@ -162,6 +172,30 @@ export function BookingFlow({
         organization.timezone
       );
       setBusySlots(slots);
+    });
+  };
+
+  const handleJoinWaitlist = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedService) return;
+    setWaitlistError(null);
+    startWaitlistTransition(async () => {
+      const res = await joinWaitlistAction({
+        orgSlug: organization.slug,
+        serviceId: selectedService.id,
+        preferredDate: selectedDateStr,
+        customerName: waitlistName,
+        customerEmail: waitlistEmail,
+        customerPhone: waitlistPhone,
+      });
+      if (!res.ok) {
+        setWaitlistError(res.error ?? "Erro ao entrar na lista de espera.");
+        return;
+      }
+      setWaitlistSuccess(true);
+      setWaitlistName("");
+      setWaitlistEmail("");
+      setWaitlistPhone("");
     });
   };
 
@@ -404,34 +438,105 @@ export function BookingFlow({
                   Consultando horários livres...
                 </div>
               ) : availableSlots.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-slate-200 py-8 text-center text-sm text-slate-500">
-                  Nenhum horário disponível para esta data. Tente outro dia.
+                <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center space-y-3">
+                  <p className="text-sm text-slate-500">
+                    Nenhum horário disponível para esta data.
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setShowWaitlistForm(true)}
+                  >
+                    Entrar na lista de espera para {selectedDateStr.split("-").reverse().join("/")}
+                  </Button>
                 </div>
               ) : (
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                  {availableSlots.map((slot) => {
-                    const isSelected =
-                      selectedSlot?.startsAtUtc === slot.startsAtUtc;
-                    return (
-                      <button
-                        key={slot.startsAtUtc}
-                        type="button"
-                        onClick={() => {
-                          setSelectedSlot(slot);
-                          setErrorMessage(null);
-                        }}
-                        data-testid={`slot-option-${slot.label}`}
-                        className={cn(
-                          "rounded-lg border px-3 py-2 text-sm font-medium transition-all cursor-pointer",
-                          isSelected
-                            ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
-                            : "border-slate-200 bg-white text-slate-800 hover:border-emerald-500 hover:bg-emerald-50"
-                        )}
-                      >
-                        {slot.label}
-                      </button>
-                    );
-                  })}
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                    {availableSlots.map((slot) => {
+                      const isSelected =
+                        selectedSlot?.startsAtUtc === slot.startsAtUtc;
+                      return (
+                        <button
+                          key={slot.startsAtUtc}
+                          type="button"
+                          onClick={() => {
+                            setSelectedSlot(slot);
+                            setErrorMessage(null);
+                          }}
+                          data-testid={`slot-option-${slot.label}`}
+                          className={cn(
+                            "rounded-lg border px-3 py-2 text-sm font-medium transition-all cursor-pointer",
+                            isSelected
+                              ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
+                              : "border-slate-200 bg-white text-slate-800 hover:border-emerald-500 hover:bg-emerald-50"
+                          )}
+                        >
+                          {slot.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="text-right">
+                    <button
+                      type="button"
+                      onClick={() => setShowWaitlistForm((v) => !v)}
+                      className="text-xs text-slate-500 hover:text-emerald-700 underline cursor-pointer"
+                    >
+                      Não encontrou o horário ideal? Entrar na lista de espera
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {showWaitlistForm && selectedService && (
+                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/50 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-semibold text-slate-900">
+                      Lista de Espera — {selectedDateStr.split("-").reverse().join("/")}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowWaitlistForm(false)}
+                      className="text-xs text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      Fechar
+                    </button>
+                  </div>
+                  {waitlistSuccess ? (
+                    <p className="text-sm text-emerald-700 font-medium">
+                      Você entrou na fila! Se uma vaga abrir neste dia, avisaremos por e-mail.
+                    </p>
+                  ) : (
+                    <form onSubmit={handleJoinWaitlist} className="grid gap-3 sm:grid-cols-2">
+                      <Input
+                        required
+                        placeholder="Seu nome *"
+                        value={waitlistName}
+                        onChange={(e) => setWaitlistName(e.target.value)}
+                      />
+                      <Input
+                        required
+                        type="email"
+                        placeholder="Seu e-mail *"
+                        value={waitlistEmail}
+                        onChange={(e) => setWaitlistEmail(e.target.value)}
+                      />
+                      <Input
+                        placeholder="WhatsApp (opcional)"
+                        value={waitlistPhone}
+                        onChange={(e) => setWaitlistPhone(e.target.value)}
+                      />
+                      <Button type="submit" variant="primary" disabled={joiningWaitlist}>
+                        {joiningWaitlist && <Loader2 className="h-4 w-4 animate-spin" />}
+                        Entrar na fila
+                      </Button>
+                      {waitlistError && (
+                        <p className="text-xs text-red-600 sm:col-span-2">{waitlistError}</p>
+                      )}
+                    </form>
+                  )}
                 </div>
               )}
             </div>

@@ -7,13 +7,24 @@ import { createClient } from "@/lib/supabase/server";
 import {
   cancelDemoAppointmentByToken,
   createDemoAppointment,
+  getDemoAppointmentByToken,
+  joinDemoWaitlist,
+  popDemoNextWaitlist,
   rescheduleDemoAppointmentByToken,
 } from "@/lib/demo-store";
 import { getBusySlotsForOrg } from "@/lib/queries";
-import { getDayUtcRange } from "@/lib/slots";
-import { sendBookingConfirmationEmail } from "@/lib/email";
+import { formatInTimezone, getDayUtcRange } from "@/lib/slots";
+import {
+  sendBookingConfirmationEmail,
+  sendWaitlistOpeningEmail,
+} from "@/lib/email";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { createBookingSchema, type CreateBookingInput } from "@/lib/validations";
+import {
+  createBookingSchema,
+  waitlistSchema,
+  type CreateBookingInput,
+  type WaitlistInput,
+} from "@/lib/validations";
 import type { BusySlot } from "@/types/database";
 
 export async function getBusySlotsForDateAction(
@@ -184,6 +195,7 @@ export async function cancelBookingByTokenAction(
   }
 
   if (!isSupabaseConfigured()) {
+    const existing = getDemoAppointmentByToken(token);
     const ok = cancelDemoAppointmentByToken(token);
     if (!ok) {
       return {
@@ -191,6 +203,26 @@ export async function cancelBookingByTokenAction(
         error: "Agendamento não encontrado ou já cancelado/concluído.",
       };
     }
+
+    if (existing) {
+      const dateStr = formatInTimezone(
+        existing.starts_at,
+        existing.organization_timezone,
+        "yyyy-MM-dd"
+      );
+      const popped = popDemoNextWaitlist(dateStr);
+      if (popped) {
+        await sendWaitlistOpeningEmail({
+          to: popped.entry.customer_email,
+          customerName: popped.entry.customer_name,
+          organizationName: popped.orgName,
+          organizationSlug: popped.orgSlug,
+          serviceName: popped.entry.service_name ?? "Serviço",
+          preferredDate: popped.entry.preferred_date,
+        });
+      }
+    }
+
     revalidatePath(`/agendamento/${token}`);
     if (orgSlug) revalidatePath(`/agendar/${orgSlug}`);
     revalidatePath("/dashboard");
@@ -198,6 +230,10 @@ export async function cancelBookingByTokenAction(
   }
 
   const supabase = await createClient();
+  const { data: beforeCancel } = await supabase.rpc("get_appointment_by_token", {
+    p_token: token,
+  });
+
   const { data, error } = await supabase.rpc("cancel_appointment_by_token", {
     p_token: token,
   });
@@ -209,8 +245,110 @@ export async function cancelBookingByTokenAction(
     };
   }
 
+  // Trigger FIFO waitlist notification if an opening was created
+  if (beforeCancel) {
+    const info = beforeCancel as {
+      starts_at: string;
+      organization_slug: string;
+      organization_timezone: string;
+    };
+    try {
+      const { createAdminClient } = await import("@/lib/supabase/admin");
+      const admin = createAdminClient();
+      const { data: orgRow } = await admin
+        .from("organizations")
+        .select("id")
+        .eq("slug", info.organization_slug)
+        .maybeSingle();
+
+      if (orgRow?.id) {
+        const dateStr = formatInTimezone(
+          info.starts_at,
+          info.organization_timezone,
+          "yyyy-MM-dd"
+        );
+        const { data: popped } = await admin.rpc("pop_next_waitlist_entry", {
+          p_organization_id: orgRow.id,
+          p_preferred_date: dateStr,
+        });
+        if (popped) {
+          const next = popped as {
+            customer_name: string;
+            customer_email: string;
+            preferred_date: string;
+            service_name: string;
+            organization_name: string;
+            organization_slug: string;
+          };
+          await sendWaitlistOpeningEmail({
+            to: next.customer_email,
+            customerName: next.customer_name,
+            organizationName: next.organization_name,
+            organizationSlug: next.organization_slug,
+            serviceName: next.service_name,
+            preferredDate: next.preferred_date,
+          });
+        }
+      }
+    } catch (waitlistErr) {
+      console.error("[Waitlist notify] skipped:", waitlistErr);
+    }
+  }
+
   revalidatePath(`/agendamento/${token}`);
   if (orgSlug) revalidatePath(`/agendar/${orgSlug}`);
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+export async function joinWaitlistAction(
+  rawInput: WaitlistInput
+): Promise<{ ok: boolean; error?: string }> {
+  const parsed = waitlistSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Dados inválidos para lista de espera.",
+    };
+  }
+
+  const input = parsed.data;
+  const headerStore = await headers();
+  const clientIp =
+    headerStore.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const rl = checkRateLimit(`waitlist:${clientIp}:${input.orgSlug}`, {
+    maxRequests: 8,
+    windowMs: 60_000,
+  });
+
+  if (!rl.allowed) {
+    return {
+      ok: false,
+      error: `Muitas tentativas. Aguarde ${rl.retryAfterSeconds}s e tente novamente.`,
+    };
+  }
+
+  if (!isSupabaseConfigured()) {
+    const res = joinDemoWaitlist(input);
+    if (!res.ok) return { ok: false, error: res.error };
+    revalidatePath("/dashboard");
+    return { ok: true };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("join_public_waitlist", {
+    p_org_slug: input.orgSlug,
+    p_service_id: input.serviceId,
+    p_preferred_date: input.preferredDate,
+    p_customer_name: input.customerName,
+    p_customer_email: input.customerEmail,
+    p_customer_phone: input.customerPhone || null,
+  });
+
+  if (error) {
+    return { ok: false, error: error.message || "Erro ao entrar na lista de espera." };
+  }
+
   revalidatePath("/dashboard");
   return { ok: true };
 }
