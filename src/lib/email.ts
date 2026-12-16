@@ -125,3 +125,62 @@ export async function sendWaitlistOpeningEmail(
 
   return { sent: true };
 }
+
+interface BookingReminderEmailParams {
+  to: string;
+  customerName: string;
+  organizationName: string;
+  serviceName: string;
+  startsAtUtc: string;
+  timezone: string;
+  cancellationToken: string;
+}
+
+export async function sendBookingReminderEmail(
+  params: BookingReminderEmailParams
+): Promise<{ sent: boolean; skipped?: boolean }> {
+  const formattedDate = formatInTimezone(
+    params.startsAtUtc,
+    params.timezone,
+    "dd/MM/yyyy 'às' HH:mm"
+  );
+  const manageUrl = `${getAppUrl()}/agendamento/${params.cancellationToken}`;
+
+  if (!isResendConfigured()) {
+    console.info(
+      `[Resend skipped - no API key] 24h Reminder for ${params.to}: ${params.serviceName} @ ${formattedDate} | Manage: ${manageUrl}`
+    );
+    return { sent: false, skipped: true };
+  }
+
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const from =
+    process.env.RESEND_FROM_EMAIL || "AgendaFlow <onboarding@resend.dev>";
+
+  const { error } = await resend.emails.send({
+    from,
+    to: params.to,
+    subject: `Lembrete: ${params.serviceName} em ${formattedDate} — ${params.organizationName}`,
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #0f172a;">
+        <h2 style="margin: 0 0 12px; font-size: 20px;">Lembrete do seu agendamento</h2>
+        <p style="margin: 0 0 16px; color: #475569;">Olá, <strong>${params.customerName}</strong>. Seu atendimento está chegando:</p>
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; margin-bottom: 20px;">
+          <p style="margin: 0 0 8px;"><strong>Local:</strong> ${params.organizationName}</p>
+          <p style="margin: 0 0 8px;"><strong>Serviço:</strong> ${params.serviceName}</p>
+          <p style="margin: 0;"><strong>Quando:</strong> ${formattedDate} (${params.timezone})</p>
+        </div>
+        <a href="${manageUrl}" style="display: inline-block; background: #0f172a; color: #ffffff; text-decoration: none; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600;">
+          Reagendar ou cancelar
+        </a>
+      </div>
+    `,
+  });
+
+  if (error) {
+    console.error("[Resend] Failed to send reminder email:", error);
+    return { sent: false };
+  }
+
+  return { sent: true };
+}

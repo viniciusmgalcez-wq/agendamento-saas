@@ -13,16 +13,24 @@ import { sendWaitlistOpeningEmail } from "@/lib/email";
 import { formatInTimezone } from "@/lib/slots";
 import { getStripeClient } from "@/lib/stripe";
 import {
+  dispatchOrganizationWebhooks,
+  generateWebhookSecret,
+  testSingleWebhookDelivery,
+} from "@/lib/webhooks";
+import {
   availabilityOverrideSchema,
   organizationSettingsSchema,
   serviceSchema,
   updateAvailabilitySchema,
+  webhookSchema,
   type AvailabilityOverrideInput,
   type ServiceInput,
+  type WebhookInput,
 } from "@/lib/validations";
 import type {
   AppointmentStatus,
   AvailabilityRule,
+  OrganizationWebhook,
   WaitlistStatus,
 } from "@/types/database";
 
@@ -474,4 +482,147 @@ export async function createStripeCheckoutAction(
   }
 
   return { ok: true, url: session.url };
+}
+
+export async function createWebhookAction(
+  organizationId: string,
+  rawInput: WebhookInput
+): Promise<ActionResponse> {
+  const parsed = webhookSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Configuração de webhook inválida.",
+    };
+  }
+
+  const secret = generateWebhookSecret();
+
+  if (!isSupabaseConfigured()) {
+    const state = getDemoState();
+    state.webhooks.unshift({
+      id: crypto.randomUUID(),
+      organization_id: state.organization.id,
+      url: parsed.data.url,
+      secret,
+      events: parsed.data.events,
+      active: true,
+      created_at: new Date().toISOString(),
+    });
+    revalidatePath("/dashboard");
+    return { ok: true };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("organization_webhooks").insert({
+    organization_id: organizationId,
+    url: parsed.data.url,
+    secret,
+    events: parsed.data.events,
+    active: true,
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+export async function toggleWebhookAction(
+  webhookId: string,
+  active: boolean
+): Promise<ActionResponse> {
+  if (!isSupabaseConfigured()) {
+    const state = getDemoState();
+    const target = state.webhooks.find((w) => w.id === webhookId);
+    if (!target) return { ok: false, error: "Webhook não encontrado." };
+    target.active = active;
+    revalidatePath("/dashboard");
+    return { ok: true };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("organization_webhooks")
+    .update({ active })
+    .eq("id", webhookId);
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+export async function deleteWebhookAction(
+  webhookId: string
+): Promise<ActionResponse> {
+  if (!isSupabaseConfigured()) {
+    const state = getDemoState();
+    state.webhooks = state.webhooks.filter((w) => w.id !== webhookId);
+    revalidatePath("/dashboard");
+    return { ok: true };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("organization_webhooks")
+    .delete()
+    .eq("id", webhookId);
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+export async function testWebhookAction(
+  webhookId: string
+): Promise<ActionResponse & { status?: number | null }> {
+  let webhook: OrganizationWebhook | undefined;
+
+  if (!isSupabaseConfigured()) {
+    const state = getDemoState();
+    webhook = state.webhooks.find((w) => w.id === webhookId);
+  } else {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from("organization_webhooks")
+      .select("*")
+      .eq("id", webhookId)
+      .maybeSingle();
+    webhook = (data ?? undefined) as OrganizationWebhook | undefined;
+  }
+
+  if (!webhook) {
+    return { ok: false, error: "Webhook não encontrado." };
+  }
+
+  const result = await testSingleWebhookDelivery(webhook);
+  revalidatePath("/dashboard");
+
+  if (!result.success) {
+    return {
+      ok: false,
+      status: result.responseStatus,
+      error: `Falha na entrega (${result.responseStatus ?? "erro de rede"}): ${result.responseBody}`,
+    };
+  }
+
+  return { ok: true, status: result.responseStatus };
+}
+
+export async function notifyOrgCancellationWebhook(
+  organizationId: string,
+  appointmentId: string
+): Promise<void> {
+  await dispatchOrganizationWebhooks(organizationId, "appointment.cancelled", {
+    appointment_id: appointmentId,
+    cancelled_at: new Date().toISOString(),
+  });
 }

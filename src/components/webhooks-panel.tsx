@@ -1,0 +1,313 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import {
+  Check,
+  Copy,
+  Loader2,
+  Plus,
+  Send,
+  Trash2,
+  Webhook,
+} from "lucide-react";
+import type { OrganizationWebhook, WebhookDelivery } from "@/types/database";
+import {
+  createWebhookAction,
+  deleteWebhookAction,
+  testWebhookAction,
+  toggleWebhookAction,
+} from "@/app/actions/dashboard";
+import { formatInTimezone } from "@/lib/slots";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+
+const ALL_EVENTS = [
+  { id: "appointment.created" as const, label: "Agendamento criado" },
+  { id: "appointment.rescheduled" as const, label: "Horário reagendado" },
+  { id: "appointment.cancelled" as const, label: "Reserva cancelada" },
+];
+
+export function WebhooksPanel({
+  organizationId,
+  timezone,
+  webhooks,
+  deliveries,
+  onFeedback,
+}: {
+  organizationId: string;
+  timezone: string;
+  webhooks: OrganizationWebhook[];
+  deliveries: WebhookDelivery[];
+  onFeedback: (fb: { type: "ok" | "err"; text: string }) => void;
+}) {
+  const [url, setUrl] = useState("");
+  const [selectedEvents, setSelectedEvents] = useState<
+    Array<"appointment.created" | "appointment.rescheduled" | "appointment.cancelled">
+  >(["appointment.created", "appointment.rescheduled", "appointment.cancelled"]);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const toggleEvent = (
+    eventId: "appointment.created" | "appointment.rescheduled" | "appointment.cancelled"
+  ) => {
+    setSelectedEvents((prev) =>
+      prev.includes(eventId)
+        ? prev.filter((e) => e !== eventId)
+        : [...prev, eventId]
+    );
+  };
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    startTransition(async () => {
+      const res = await createWebhookAction(organizationId, {
+        url,
+        events: selectedEvents,
+      });
+      if (!res.ok) {
+        onFeedback({ type: "err", text: res.error ?? "Erro ao criar webhook." });
+        return;
+      }
+      setUrl("");
+      onFeedback({
+        type: "ok",
+        text: "Webhook criado com assinatura HMAC-SHA256.",
+      });
+    });
+  };
+
+  const handleCopySecret = async (id: string, secret: string) => {
+    await navigator.clipboard.writeText(secret);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handleTest = (id: string) => {
+    startTransition(async () => {
+      const res = await testWebhookAction(id);
+      if (!res.ok) {
+        onFeedback({ type: "err", text: res.error ?? "Falha no teste." });
+      } else {
+        onFeedback({
+          type: "ok",
+          text: `Evento de teste entregue com sucesso (HTTP ${res.status ?? 200}).`,
+        });
+      }
+    });
+  };
+
+  const handleToggle = (id: string, active: boolean) => {
+    startTransition(async () => {
+      const res = await toggleWebhookAction(id, active);
+      if (!res.ok) {
+        onFeedback({ type: "err", text: res.error ?? "Erro ao atualizar." });
+      }
+    });
+  };
+
+  const handleDelete = (id: string) => {
+    startTransition(async () => {
+      const res = await deleteWebhookAction(id);
+      if (!res.ok) {
+        onFeedback({ type: "err", text: res.error ?? "Erro ao excluir." });
+      } else {
+        onFeedback({ type: "ok", text: "Webhook removido." });
+      }
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Card className="lg:col-span-7">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Webhook className="h-5 w-5 text-emerald-600" />
+              Endpoints configurados
+            </CardTitle>
+            <CardDescription>
+              Cada requisição inclui o header{" "}
+              <code className="text-xs">X-AgendaFlow-Signature: t=...,v1=...</code>{" "}
+              assinado com HMAC-SHA256.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {webhooks.length === 0 ? (
+              <p className="py-8 text-center text-sm text-slate-500">
+                Nenhum webhook cadastrado ainda. Adicione uma URL ao lado para integrar
+                com n8n, Zapier ou seu backend.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {webhooks.map((wh) => (
+                  <div key={wh.id} className="space-y-2 py-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Badge variant={wh.active ? "success" : "secondary"}>
+                          {wh.active ? "Ativo" : "Pausado"}
+                        </Badge>
+                        <span className="truncate text-sm font-medium text-slate-900">
+                          {wh.url}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={isPending}
+                          onClick={() => handleTest(wh.id)}
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                          Testar
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={isPending}
+                          onClick={() => handleToggle(wh.id, !wh.active)}
+                        >
+                          {wh.active ? "Pausar" : "Ativar"}
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          disabled={isPending}
+                          onClick={() => handleDelete(wh.id)}
+                        >
+                          <Trash2 className="h-4 w-4 text-slate-400 hover:text-red-600" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <span>Eventos: {wh.events.join(", ")}</span>
+                      <span>·</span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopySecret(wh.id, wh.secret)}
+                        className="inline-flex items-center gap-1 font-mono text-emerald-700 hover:underline cursor-pointer"
+                      >
+                        {copiedId === wh.id ? (
+                          <Check className="h-3 w-3" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                        {copiedId === wh.id
+                          ? "Secret copiado!"
+                          : `${wh.secret.slice(0, 12)}••• (copiar secret)`}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-5">
+          <CardHeader>
+            <CardTitle>Novo Webhook</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleCreate} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="wh-url">URL de destino *</Label>
+                <Input
+                  id="wh-url"
+                  type="url"
+                  required
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder="https://seu-backend.com/webhooks/agendaflow"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Eventos assinados</Label>
+                <div className="space-y-2">
+                  {ALL_EVENTS.map((ev) => (
+                    <label
+                      key={ev.id}
+                      className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedEvents.includes(ev.id)}
+                        onChange={() => toggleEvent(ev.id)}
+                        className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+                      />
+                      <span>{ev.label}</span>
+                      <code className="text-[11px] text-slate-400">{ev.id}</code>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <Button
+                type="submit"
+                variant="primary"
+                className="w-full"
+                disabled={isPending || selectedEvents.length === 0}
+              >
+                {isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Plus className="h-4 w-4" />
+                )}
+                Criar Webhook
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Delivery Logs */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Últimas Entregas</CardTitle>
+          <CardDescription>
+            Log recente de disparos HTTP (timeout 5s) e status retornado.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {deliveries.length === 0 ? (
+            <p className="py-6 text-center text-sm text-slate-500">
+              Nenhuma entrega registrada ainda.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {deliveries.map((d) => (
+                <div
+                  key={d.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+                >
+                  <div className="flex items-center gap-2">
+                    <Badge variant={d.success ? "success" : "destructive"}>
+                      {d.response_status ?? "ERR"}
+                    </Badge>
+                    <code className="text-xs font-medium text-slate-800">
+                      {d.event_type}
+                    </code>
+                  </div>
+                  <span className="text-xs text-slate-400">
+                    {formatInTimezone(d.delivered_at, timezone)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

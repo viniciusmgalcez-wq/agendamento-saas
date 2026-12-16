@@ -158,3 +158,24 @@ export const waitlistSchema = z.object({
 });
 
 export type WaitlistInput = z.infer<typeof waitlistSchema>;
+
+export const webhookSchema = z.object({
+  url: z
+    .string()
+    .trim()
+    .url("Informe uma URL válida (https://...)")
+    .refine((u) => u.startsWith("http://") || u.startsWith("https://"), {
+      message: "URL deve começar com http:// ou https://",
+    }),
+  events: z
+    .array(
+      z.enum([
+        "appointment.created",
+        "appointment.rescheduled",
+        "appointment.cancelled",
+      ])
+    )
+    .min(1, "Selecione pelo menos um evento"),
+});
+
+export type WebhookInput = z.infer<typeof webhookSchema>;

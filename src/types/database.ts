@@ -145,3 +145,31 @@ export interface WaitlistEntry {
   notified_at: string | null;
   created_at: string;
 }
+
+export type WebhookEventType =
+  | "appointment.created"
+  | "appointment.rescheduled"
+  | "appointment.cancelled"
+  | "webhook.test";
+
+export interface OrganizationWebhook {
+  id: string;
+  organization_id: string;
+  url: string;
+  secret: string;
+  events: string[];
+  active: boolean;
+  created_at: string;
+}
+
+export interface WebhookDelivery {
+  id: string;
+  webhook_id: string;
+  organization_id: string;
+  event_type: string;
+  payload: Record<string, unknown>;
+  response_status: number | null;
+  response_body: string | null;
+  success: boolean;
+  delivered_at: string;
+}

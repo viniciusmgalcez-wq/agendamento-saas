@@ -25,9 +25,11 @@ import {
   CalendarDays,
   List,
   Users,
+  Webhook,
 } from "lucide-react";
 import { AuditTimeline } from "@/components/audit-timeline";
 import { ShareEmbedPanel } from "@/components/share-embed-panel";
+import { WebhooksPanel } from "@/components/webhooks-panel";
 import { WeeklyCalendar } from "@/components/weekly-calendar";
 import type { DashboardData } from "@/lib/queries";
 import type {
@@ -68,6 +70,7 @@ type TabId =
   | "services"
   | "availability"
   | "overrides"
+  | "webhooks"
   | "history"
   | "share"
   | "settings";
@@ -436,6 +439,7 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
             { id: "services" as const, label: "Serviços", icon: Briefcase },
             { id: "availability" as const, label: "Disponibilidade", icon: Clock },
             { id: "overrides" as const, label: "Bloqueios / Feriados", icon: CalendarOff },
+            { id: "webhooks" as const, label: "Webhooks", icon: Webhook },
             { id: "history" as const, label: "Histórico", icon: History },
             { id: "share" as const, label: "QR & Embed", icon: QrCode },
             { id: "settings" as const, label: "Configurações & Plano", icon: Settings },
@@ -1055,6 +1059,17 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
               </CardContent>
             </Card>
           </div>
+        )}
+
+        {/* TAB 4B: Outbound Webhooks */}
+        {activeTab === "webhooks" && (
+          <WebhooksPanel
+            organizationId={initialData.organization.id}
+            timezone={initialData.organization.timezone}
+            webhooks={initialData.webhooks}
+            deliveries={initialData.webhookDeliveries}
+            onFeedback={setFeedback}
+          />
         )}
 
         {/* TAB 5: Audit History */}

@@ -13,10 +13,12 @@ import type {
   AvailabilityRule,
   BusySlot,
   Organization,
+  OrganizationWebhook,
   PublicAppointmentView,
   PublicOrganization,
   Service,
   WaitlistEntry,
+  WebhookDelivery,
 } from "@/types/database";
 
 export async function getPublicOrganizationBySlug(
@@ -102,6 +104,8 @@ export interface DashboardData {
   appointments: Appointment[];
   appointmentEvents: AppointmentEvent[];
   waitlistEntries: WaitlistEntry[];
+  webhooks: OrganizationWebhook[];
+  webhookDeliveries: WebhookDelivery[];
 }
 
 export async function getDashboardData(): Promise<DashboardData | null> {
@@ -123,6 +127,8 @@ export async function getDashboardData(): Promise<DashboardData | null> {
       waitlistEntries: [...(state.waitlistEntries ?? [])].sort((a, b) =>
         a.preferred_date.localeCompare(b.preferred_date)
       ),
+      webhooks: [...(state.webhooks ?? [])],
+      webhookDeliveries: [...(state.webhookDeliveries ?? [])].slice(0, 20),
     };
   }
 
@@ -154,6 +160,8 @@ export async function getDashboardData(): Promise<DashboardData | null> {
     appointmentsRes,
     eventsRes,
     waitlistRes,
+    webhooksRes,
+    deliveriesRes,
   ] = await Promise.all([
     supabase
       .from("services")
@@ -187,6 +195,17 @@ export async function getDashboardData(): Promise<DashboardData | null> {
       .eq("organization_id", org.id)
       .order("preferred_date", { ascending: true })
       .order("created_at", { ascending: true }),
+    supabase
+      .from("organization_webhooks")
+      .select("*")
+      .eq("organization_id", org.id)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("webhook_deliveries")
+      .select("*")
+      .eq("organization_id", org.id)
+      .order("delivered_at", { ascending: false })
+      .limit(20),
   ]);
 
   const rawRules = (rulesRes.data ?? []) as AvailabilityRule[];
@@ -267,5 +286,7 @@ export async function getDashboardData(): Promise<DashboardData | null> {
         created_at: typed.created_at,
       };
     }),
+    webhooks: (webhooksRes.data ?? []) as OrganizationWebhook[],
+    webhookDeliveries: (deliveriesRes.data ?? []) as WebhookDelivery[],
   };
 }

@@ -18,6 +18,7 @@ import {
   sendBookingConfirmationEmail,
   sendWaitlistOpeningEmail,
 } from "@/lib/email";
+import { dispatchOrganizationWebhooks } from "@/lib/webhooks";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
   createBookingSchema,
@@ -105,6 +106,19 @@ export async function createBookingAction(
       cancellationToken: result.appointment.cancellation_token,
     });
 
+    await dispatchOrganizationWebhooks(
+      result.appointment.organization_id,
+      "appointment.created",
+      {
+        appointment_id: result.appointment.id,
+        service_name: result.appointment.service_name,
+        customer_name: input.customerName,
+        customer_email: input.customerEmail,
+        starts_at: result.appointment.starts_at,
+        ends_at: result.appointment.ends_at,
+      }
+    );
+
     revalidatePath(`/agendar/${input.orgSlug}`);
     revalidatePath("/dashboard");
 
@@ -168,6 +182,28 @@ export async function createBookingAction(
     timezone: created.organization_timezone,
     cancellationToken: created.cancellation_token,
   });
+
+  try {
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    const admin = createAdminClient();
+    const { data: orgRow } = await admin
+      .from("organizations")
+      .select("id")
+      .eq("slug", input.orgSlug)
+      .maybeSingle();
+    if (orgRow?.id) {
+      await dispatchOrganizationWebhooks(orgRow.id, "appointment.created", {
+        appointment_id: created.id,
+        service_name: created.service_name,
+        customer_name: input.customerName,
+        customer_email: input.customerEmail,
+        starts_at: created.starts_at,
+        ends_at: created.ends_at,
+      });
+    }
+  } catch (whErr) {
+    console.error("[Webhook create dispatch]", whErr);
+  }
 
   revalidatePath(`/agendar/${input.orgSlug}`);
   revalidatePath("/dashboard");

@@ -8,11 +8,13 @@ import type {
   AvailabilityRule,
   BusySlot,
   Organization,
+  OrganizationWebhook,
   PublicAppointmentView,
   PublicOrganization,
   Service,
   WaitlistEntry,
   WaitlistStatus,
+  WebhookDelivery,
 } from "@/types/database";
 
 interface DemoState {
@@ -23,6 +25,8 @@ interface DemoState {
   appointments: Appointment[];
   appointmentEvents: AppointmentEvent[];
   waitlistEntries: WaitlistEntry[];
+  webhooks: OrganizationWebhook[];
+  webhookDeliveries: WebhookDelivery[];
 }
 
 const DEMO_ORG_ID = "22222222-2222-4222-8222-222222222222";
@@ -216,21 +220,23 @@ function createInitialDemoState(): DemoState {
         created_at: nowIso,
       },
     ],
+    webhooks: [],
+    webhookDeliveries: [],
   };
 }
 
 const globalForDemo = globalThis as unknown as {
-  __agendaFlowDemoV5?: DemoState;
+  __agendaFlowDemoV6?: DemoState;
 };
 
 export function getDemoState(): DemoState {
   if (
-    !globalForDemo.__agendaFlowDemoV5 ||
-    !Array.isArray(globalForDemo.__agendaFlowDemoV5.waitlistEntries)
+    !globalForDemo.__agendaFlowDemoV6 ||
+    !Array.isArray(globalForDemo.__agendaFlowDemoV6.webhooks)
   ) {
-    globalForDemo.__agendaFlowDemoV5 = createInitialDemoState();
+    globalForDemo.__agendaFlowDemoV6 = createInitialDemoState();
   }
-  return globalForDemo.__agendaFlowDemoV5;
+  return globalForDemo.__agendaFlowDemoV6;
 }
 
 export function getDemoPublicOrganization(slug: string): PublicOrganization | null {
