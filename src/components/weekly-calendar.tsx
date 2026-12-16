@@ -122,30 +122,30 @@ export function WeeklyCalendar({
         {weekDays.map((day) => {
           const dayApts = appointmentsByDate.get(day.dateStr) ?? [];
           return (
-            <div
-              key={day.dateStr}
-              className={cn(
-                "flex min-h-[220px] flex-col rounded-xl border p-2.5",
-                day.isToday
-                  ? "border-emerald-400 bg-emerald-50/30"
-                  : "border-slate-200 bg-white"
-              )}
-            >
-              <div className="mb-2.5 flex items-center justify-between border-b border-slate-100 pb-2">
-                <span className="text-xs font-medium uppercase text-slate-500">
-                  {day.weekday}
-                </span>
-                <span
-                  className={cn(
-                    "flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold",
-                    day.isToday
-                      ? "bg-emerald-600 text-white"
-                      : "text-slate-800"
-                  )}
-                >
-                  {day.dayNum}
-                </span>
-              </div>
+          <div
+            key={day.dateStr}
+            className={cn(
+              "flex min-h-[200px] flex-col rounded-xl border p-2.5",
+              day.isToday
+                ? "border-emerald-400 bg-emerald-50/30 dark:border-emerald-700 dark:bg-emerald-950/30"
+                : "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950/50"
+            )}
+          >
+            <div className="mb-2.5 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
+              <span className="text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+                {day.weekday}
+              </span>
+              <span
+                className={cn(
+                  "flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold",
+                  day.isToday
+                    ? "bg-emerald-600 text-white"
+                    : "text-slate-800 dark:text-slate-200"
+                )}
+              >
+                {day.dayNum}
+              </span>
+            </div>
 
               <div className="flex-1 space-y-2">
                 {dayApts.length === 0 ? (
@@ -191,7 +191,7 @@ export function WeeklyCalendar({
 
       {/* Selected Appointment Detail Drawer */}
       {selectedApt && (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">

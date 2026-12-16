@@ -6,6 +6,7 @@ import { CalendarCheck, Globe, ShieldCheck } from "lucide-react";
 import { getBusySlotsForOrg, getPublicOrganizationBySlug } from "@/lib/queries";
 import { getDayUtcRange } from "@/lib/slots";
 import { BookingFlow } from "@/components/booking-flow";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 
 export const dynamic = "force-dynamic";
@@ -51,36 +52,42 @@ export default async function PublicBookingPage({ params }: PageProps) {
   const initialBusySlots = await getBusySlotsForOrg(slug, from, to);
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <Link href="/" className="flex items-center gap-2 font-semibold text-slate-900">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+      <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+          <Link
+            href="/"
+            className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white"
+          >
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">
-              <CalendarCheck className="h-4 w-4" />
+              <CalendarCheck className="h-4 w-4" aria-hidden="true" />
             </span>
             <span>AgendaFlow</span>
           </Link>
 
-          <Badge variant="outline" className="gap-1.5">
-            <Globe className="h-3.5 w-3.5 text-emerald-600" />
-            Fuso: {organization.timezone}
-          </Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="hidden gap-1.5 sm:inline-flex">
+              <Globe className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              Fuso: {organization.timezone}
+            </Badge>
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-6 py-10">
+      <main id="main-content" className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="mb-8">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-bold tracking-tight text-slate-950">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl dark:text-white">
               {organization.name}
             </h1>
             <Badge variant="success" className="gap-1">
-              <ShieldCheck className="h-3.5 w-3.5" />
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
               Agendamento Online
             </Badge>
           </div>
           {organization.description && (
-            <p className="mt-2 max-w-2xl text-slate-600">
+            <p className="mt-2 max-w-2xl text-sm text-slate-600 sm:text-base dark:text-slate-400">
               {organization.description}
             </p>
           )}

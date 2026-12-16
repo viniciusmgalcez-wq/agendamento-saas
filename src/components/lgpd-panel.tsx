@@ -109,17 +109,17 @@ export function LgpdPanel({ data }: { data: DashboardData }) {
           {SECURITY_CONTROLS.map((ctrl) => (
             <div
               key={ctrl.title}
-              className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+              className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/60"
             >
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               <div>
-                <div className="flex items-center gap-2">
-                  <p className="text-sm font-semibold text-slate-900">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     {ctrl.title}
                   </p>
                   <Badge variant="success">Ativo</Badge>
                 </div>
-                <p className="mt-1 text-xs text-slate-600">{ctrl.desc}</p>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{ctrl.desc}</p>
               </div>
             </div>
           ))}

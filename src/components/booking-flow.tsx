@@ -384,23 +384,24 @@ export function BookingFlow({
                     type="button"
                     onClick={() => handleServiceSelect(service)}
                     data-testid={`service-option-${service.id}`}
+                    aria-pressed={isSelected}
                     className={cn(
                       "flex w-full items-start justify-between rounded-xl border p-4 text-left transition-all cursor-pointer",
                       isSelected
-                        ? "border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600"
-                        : "border-slate-200 bg-white hover:border-slate-300"
+                        ? "border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600 dark:border-emerald-400 dark:bg-emerald-950/40 dark:ring-emerald-400"
+                        : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950/60 dark:hover:border-slate-700"
                     )}
                   >
                     <div className="pr-4">
-                      <p className="font-semibold text-slate-900">{service.name}</p>
+                      <p className="font-semibold text-slate-900 dark:text-slate-100">{service.name}</p>
                       {service.description && (
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                           {service.description}
                         </p>
                       )}
-                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
                         <span className="inline-flex items-center gap-1">
-                          <Clock className="h-3.5 w-3.5 text-emerald-600" />
+                          <Clock className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                           {service.duration_minutes} min
                         </span>
                         {service.deposit_cents > 0 && (
@@ -410,7 +411,7 @@ export function BookingFlow({
                         )}
                       </div>
                     </div>
-                    <span className="shrink-0 font-semibold text-slate-900">
+                    <span className="shrink-0 font-semibold text-slate-900 dark:text-slate-100">
                       {service.price_cents === 0
                         ? "Gratuito"
                         : formatCurrency(service.price_cents)}
@@ -482,15 +483,16 @@ export function BookingFlow({
                     disabled={!opt.enabled}
                     onClick={() => handleDateChange(opt.dateStr)}
                     data-testid={`date-option-${opt.dateStr}`}
+                    aria-pressed={isSelected}
                     className={cn(
                       "flex min-w-[68px] flex-col items-center rounded-xl border px-3 py-2.5 text-center transition-all cursor-pointer",
                       !opt.enabled &&
-                        "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300",
+                        "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-700",
                       opt.enabled &&
                         !isSelected &&
-                        "border-slate-200 bg-white text-slate-700 hover:border-emerald-400",
+                        "border-slate-200 bg-white text-slate-700 hover:border-emerald-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-emerald-500",
                       isSelected &&
-                        "border-emerald-600 bg-emerald-600 text-white shadow-xs"
+                        "border-emerald-600 bg-emerald-600 text-white shadow-xs dark:border-emerald-500 dark:bg-emerald-500 dark:text-slate-950"
                     )}
                   >
                     <span className="text-[11px] uppercase">{opt.weekdayShort}</span>
@@ -538,11 +540,12 @@ export function BookingFlow({
                             setErrorMessage(null);
                           }}
                           data-testid={`slot-option-${slot.label}`}
+                          aria-pressed={isSelected}
                           className={cn(
                             "rounded-lg border px-3 py-2 text-sm font-medium transition-all cursor-pointer",
                             isSelected
-                              ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
-                              : "border-slate-200 bg-white text-slate-800 hover:border-emerald-500 hover:bg-emerald-50"
+                              ? "border-emerald-600 bg-emerald-600 text-white shadow-xs dark:border-emerald-500 dark:bg-emerald-500 dark:text-slate-950"
+                              : "border-slate-200 bg-white text-slate-800 hover:border-emerald-500 hover:bg-emerald-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-emerald-500 dark:hover:bg-emerald-950/40"
                           )}
                         >
                           {slot.label}
@@ -630,9 +633,9 @@ export function BookingFlow({
           </CardHeader>
           <CardContent>
             {selectedService && (
-              <div className="mb-5 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm">
-                <p className="font-semibold text-slate-900">{selectedService.name}</p>
-                <p className="mt-1 text-xs text-slate-600">
+              <div className="mb-5 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm dark:border-slate-800 dark:bg-slate-950">
+                <p className="font-semibold text-slate-900 dark:text-slate-100">{selectedService.name}</p>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                   {selectedSlot
                     ? `${formatInTimezone(selectedSlot.startsAtUtc, organization.timezone)} (${selectedService.duration_minutes} min)`
                     : "Selecione um horário à esquerda"}
@@ -685,7 +688,7 @@ export function BookingFlow({
                   id="notes"
                   rows={3}
                   placeholder="Alguma informação importante para o atendimento?"
-                  className="flex w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  className="flex w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
                   {...register("notes")}
                 />
               </div>

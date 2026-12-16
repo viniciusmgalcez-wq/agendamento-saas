@@ -1,38 +1,45 @@
 import Link from "next/link";
 import { ArrowLeft, CalendarCheck, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
-          <Link href="/" className="flex items-center gap-2 font-semibold text-slate-900">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+      <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <Link
+            href="/"
+            className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white"
+          >
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">
-              <CalendarCheck className="h-4 w-4" />
+              <CalendarCheck className="h-4 w-4" aria-hidden="true" />
             </span>
             <span>AgendaFlow</span>
           </Link>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Voltar
-          </Link>
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Voltar
+            </Link>
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-6 py-10 space-y-6">
+      <main id="main-content" className="mx-auto max-w-4xl px-4 py-10 space-y-6 sm:px-6">
         <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
-            <ShieldCheck className="h-3.5 w-3.5" />
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             Conformidade LGPD — Lei nº 13.709/2018 · Versão 1.0
           </div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-950">
+          <h1 className="text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
             Política de Privacidade e Segurança de Dados
           </h1>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
             Transparência total sobre como coletamos, protegemos e permitimos o
             controle dos seus dados pessoais no AgendaFlow.
           </p>
