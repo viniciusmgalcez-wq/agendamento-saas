@@ -41,8 +41,14 @@ test.describe("Fluxo E2E de Agendamento, Autoatendimento e Login Demo", () => {
     await page.getByTestId("demo-login-button").click();
 
     await page.waitForURL("**/dashboard");
-    await expect(page.getByText("Clínica Aurora")).toBeVisible();
+    await expect(page.getByText("Clínica Aurora").first()).toBeVisible();
     await expect(page.getByText("Receita estimada")).toBeVisible();
     await expect(page.getByText("Bloqueios / Feriados")).toBeVisible();
+
+    // Testa alternância de tema claro/escuro
+    const themeToggle = page.getByTestId("theme-toggle");
+    await expect(themeToggle).toBeVisible();
+    await themeToggle.click();
+    await expect(page.locator("html")).toHaveClass(/dark/);
   });
 });
