@@ -1,7 +1,10 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { CalendarCheck } from "lucide-react";
-import { getPublicAppointmentByToken } from "@/lib/queries";
+import {
+  getPublicAppointmentByToken,
+  getPublicOrganizationBySlug,
+} from "@/lib/queries";
 import { ManageBookingClient } from "@/components/manage-booking-client";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +21,11 @@ export default async function ManageAppointmentPage({
     notFound();
   }
 
+  const organization = await getPublicOrganizationBySlug(
+    appointment.organization_slug
+  );
+  const serverNowIso = new Date().toISOString();
+
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
@@ -32,7 +40,11 @@ export default async function ManageAppointmentPage({
       </header>
 
       <main className="mx-auto max-w-5xl px-6 py-12">
-        <ManageBookingClient appointment={appointment} />
+        <ManageBookingClient
+          appointment={appointment}
+          organization={organization}
+          serverNowIso={serverNowIso}
+        />
       </main>
     </div>
   );

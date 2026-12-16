@@ -8,6 +8,7 @@ import {
 } from "@/lib/demo-store";
 import type {
   Appointment,
+  AppointmentEvent,
   AvailabilityOverride,
   AvailabilityRule,
   BusySlot,
@@ -98,6 +99,7 @@ export interface DashboardData {
   availabilityRules: AvailabilityRule[];
   availabilityOverrides: AvailabilityOverride[];
   appointments: Appointment[];
+  appointmentEvents: AppointmentEvent[];
 }
 
 export async function getDashboardData(): Promise<DashboardData | null> {
@@ -115,6 +117,7 @@ export async function getDashboardData(): Promise<DashboardData | null> {
       appointments: [...state.appointments].sort((a, b) =>
         a.starts_at.localeCompare(b.starts_at)
       ),
+      appointmentEvents: [...(state.appointmentEvents ?? [])].slice(0, 30),
     };
   }
 
@@ -139,7 +142,7 @@ export async function getDashboardData(): Promise<DashboardData | null> {
     return null;
   }
 
-  const [servicesRes, rulesRes, overridesRes, appointmentsRes] =
+  const [servicesRes, rulesRes, overridesRes, appointmentsRes, eventsRes] =
     await Promise.all([
       supabase
         .from("services")
@@ -161,6 +164,12 @@ export async function getDashboardData(): Promise<DashboardData | null> {
         .select("*, services(name, price_cents)")
         .eq("organization_id", org.id)
         .order("starts_at", { ascending: true }),
+      supabase
+        .from("appointment_events")
+        .select("*")
+        .eq("organization_id", org.id)
+        .order("created_at", { ascending: false })
+        .limit(30),
     ]);
 
   const rawRules = (rulesRes.data ?? []) as AvailabilityRule[];
@@ -224,5 +233,6 @@ export async function getDashboardData(): Promise<DashboardData | null> {
     availabilityRules: fullWeekRules,
     availabilityOverrides: overrides,
     appointments,
+    appointmentEvents: (eventsRes.data ?? []) as AppointmentEvent[],
   };
 }

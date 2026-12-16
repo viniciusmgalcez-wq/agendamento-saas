@@ -20,7 +20,11 @@ import {
   Loader2,
   Trash2,
   TrendingUp,
+  History,
+  QrCode,
 } from "lucide-react";
+import { AuditTimeline } from "@/components/audit-timeline";
+import { ShareEmbedPanel } from "@/components/share-embed-panel";
 import type { DashboardData } from "@/lib/queries";
 import type { AppointmentStatus, AvailabilityRule } from "@/types/database";
 import {
@@ -54,6 +58,8 @@ type TabId =
   | "services"
   | "availability"
   | "overrides"
+  | "history"
+  | "share"
   | "settings";
 
 export function DashboardClient({ initialData }: { initialData: DashboardData }) {
@@ -393,6 +399,8 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
             { id: "services" as const, label: "Serviços", icon: Briefcase },
             { id: "availability" as const, label: "Disponibilidade", icon: Clock },
             { id: "overrides" as const, label: "Bloqueios / Feriados", icon: CalendarOff },
+            { id: "history" as const, label: "Histórico", icon: History },
+            { id: "share" as const, label: "QR & Embed", icon: QrCode },
             { id: "settings" as const, label: "Configurações & Plano", icon: Settings },
           ].map(({ id, label, icon: Icon }) => (
             <Button
@@ -890,7 +898,23 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
           </div>
         )}
 
-        {/* TAB 5: Settings & Plan */}
+        {/* TAB 5: Audit History */}
+        {activeTab === "history" && (
+          <AuditTimeline
+            events={initialData.appointmentEvents}
+            timezone={initialData.organization.timezone}
+          />
+        )}
+
+        {/* TAB 6: QR Code & Embed Widget */}
+        {activeTab === "share" && (
+          <ShareEmbedPanel
+            orgName={initialData.organization.name}
+            slug={initialData.organization.slug}
+          />
+        )}
+
+        {/* TAB 7: Settings & Plan */}
         {activeTab === "settings" && (
           <div className="grid gap-6 lg:grid-cols-12">
             <Card className="lg:col-span-7">

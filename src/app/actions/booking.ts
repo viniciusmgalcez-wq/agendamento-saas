@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   cancelDemoAppointmentByToken,
   createDemoAppointment,
+  rescheduleDemoAppointmentByToken,
 } from "@/lib/demo-store";
 import { getBusySlotsForOrg } from "@/lib/queries";
 import { getDayUtcRange } from "@/lib/slots";
@@ -212,4 +213,71 @@ export async function cancelBookingByTokenAction(
   if (orgSlug) revalidatePath(`/agendar/${orgSlug}`);
   revalidatePath("/dashboard");
   return { ok: true };
+}
+
+export async function rescheduleBookingByTokenAction(
+  token: string,
+  newStartsAtUtc: string,
+  orgSlug?: string
+): Promise<{
+  ok: boolean;
+  conflict?: boolean;
+  error?: string;
+  startsAtUtc?: string;
+  endsAtUtc?: string;
+}> {
+  if (!/^[0-9a-f-]{36}$/i.test(token)) {
+    return { ok: false, error: "Token de agendamento inválido." };
+  }
+
+  if (Number.isNaN(Date.parse(newStartsAtUtc))) {
+    return { ok: false, error: "Horário selecionado é inválido." };
+  }
+
+  if (!isSupabaseConfigured()) {
+    const res = rescheduleDemoAppointmentByToken(token, newStartsAtUtc);
+    if (!res.ok) {
+      return {
+        ok: false,
+        conflict: res.code === "CONFLICT",
+        error: res.message,
+      };
+    }
+    revalidatePath(`/agendamento/${token}`);
+    if (orgSlug) revalidatePath(`/agendar/${orgSlug}`);
+    revalidatePath("/dashboard");
+    return { ok: true, startsAtUtc: res.starts_at, endsAtUtc: res.ends_at };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("reschedule_appointment_by_token", {
+    p_token: token,
+    p_new_starts_at: newStartsAtUtc,
+  });
+
+  if (error) {
+    if (error.code === "23P01") {
+      return {
+        ok: false,
+        conflict: true,
+        error:
+          "Este horário acabou de ser ocupado. Seu horário anterior foi preservado — escolha outro.",
+      };
+    }
+    return {
+      ok: false,
+      error: error.message || "Não foi possível reagendar.",
+    };
+  }
+
+  const updated = data as { starts_at: string; ends_at: string };
+  revalidatePath(`/agendamento/${token}`);
+  if (orgSlug) revalidatePath(`/agendar/${orgSlug}`);
+  revalidatePath("/dashboard");
+
+  return {
+    ok: true,
+    startsAtUtc: updated.starts_at,
+    endsAtUtc: updated.ends_at,
+  };
 }

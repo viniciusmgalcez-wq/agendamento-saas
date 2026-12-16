@@ -2,6 +2,7 @@ import { addDays, addMinutes, format } from "date-fns";
 import { TZDate } from "@date-fns/tz";
 import type {
   Appointment,
+  AppointmentEvent,
   AppointmentStatus,
   AvailabilityOverride,
   AvailabilityRule,
@@ -18,6 +19,7 @@ interface DemoState {
   availabilityRules: AvailabilityRule[];
   availabilityOverrides: AvailabilityOverride[];
   appointments: Appointment[];
+  appointmentEvents: AppointmentEvent[];
 }
 
 const DEMO_ORG_ID = "22222222-2222-4222-8222-222222222222";
@@ -170,21 +172,47 @@ function createInitialDemoState(): DemoState {
         created_at: nowIso,
       },
     ],
+    appointmentEvents: [
+      {
+        id: "77777777-7777-4777-8777-777777777771",
+        appointment_id: "44444444-4444-4444-8444-444444444441",
+        organization_id: DEMO_ORG_ID,
+        event_type: "created",
+        actor: "customer",
+        metadata: {
+          customer_name: "Lucas Ferreira",
+          starts_at: sampleStart1.toISOString(),
+        },
+        created_at: nowIso,
+      },
+      {
+        id: "77777777-7777-4777-8777-777777777772",
+        appointment_id: "44444444-4444-4444-8444-444444444443",
+        organization_id: DEMO_ORG_ID,
+        event_type: "completed",
+        actor: "owner",
+        metadata: {
+          customer_name: "Rafael Mendes",
+          starts_at: sampleStart3.toISOString(),
+        },
+        created_at: nowIso,
+      },
+    ],
   };
 }
 
 const globalForDemo = globalThis as unknown as {
-  __agendaFlowDemoV3?: DemoState;
+  __agendaFlowDemoV4?: DemoState;
 };
 
 export function getDemoState(): DemoState {
   if (
-    !globalForDemo.__agendaFlowDemoV3 ||
-    !Array.isArray(globalForDemo.__agendaFlowDemoV3.availabilityOverrides)
+    !globalForDemo.__agendaFlowDemoV4 ||
+    !Array.isArray(globalForDemo.__agendaFlowDemoV4.appointmentEvents)
   ) {
-    globalForDemo.__agendaFlowDemoV3 = createInitialDemoState();
+    globalForDemo.__agendaFlowDemoV4 = createInitialDemoState();
   }
-  return globalForDemo.__agendaFlowDemoV3;
+  return globalForDemo.__agendaFlowDemoV4;
 }
 
 export function getDemoPublicOrganization(slug: string): PublicOrganization | null {
@@ -316,6 +344,18 @@ export function createDemoAppointment(input: {
   };
 
   state.appointments.push(appointment);
+  state.appointmentEvents.unshift({
+    id: crypto.randomUUID(),
+    appointment_id: appointment.id,
+    organization_id: state.organization.id,
+    event_type: "created",
+    actor: "customer",
+    metadata: {
+      customer_name: appointment.customer_name,
+      starts_at: appointment.starts_at,
+    },
+    created_at: new Date().toISOString(),
+  });
   return {
     ok: true,
     appointment,
@@ -332,6 +372,20 @@ export function updateDemoAppointmentStatus(
   const target = state.appointments.find((a) => a.id === id);
   if (!target) return false;
   target.status = status;
+  if (status === "cancelled" || status === "completed") {
+    state.appointmentEvents.unshift({
+      id: crypto.randomUUID(),
+      appointment_id: target.id,
+      organization_id: state.organization.id,
+      event_type: status,
+      actor: "owner",
+      metadata: {
+        customer_name: target.customer_name,
+        starts_at: target.starts_at,
+      },
+      created_at: new Date().toISOString(),
+    });
+  }
   return true;
 }
 
@@ -368,5 +422,77 @@ export function cancelDemoAppointmentByToken(token: string): boolean {
   );
   if (!apt) return false;
   apt.status = "cancelled";
+  state.appointmentEvents.unshift({
+    id: crypto.randomUUID(),
+    appointment_id: apt.id,
+    organization_id: state.organization.id,
+    event_type: "cancelled",
+    actor: "customer",
+    metadata: {
+      customer_name: apt.customer_name,
+      starts_at: apt.starts_at,
+    },
+    created_at: new Date().toISOString(),
+  });
   return true;
+}
+
+export function rescheduleDemoAppointmentByToken(
+  token: string,
+  newStartsAtUtc: string
+):
+  | { ok: true; starts_at: string; ends_at: string }
+  | { ok: false; code: "CONFLICT" | "NOT_FOUND" | "PAST"; message: string } {
+  const state = getDemoState();
+  const apt = state.appointments.find(
+    (a) => a.cancellation_token === token && a.status === "confirmed"
+  );
+  if (!apt) {
+    return { ok: false, code: "NOT_FOUND", message: "Reserva confirmada não encontrada." };
+  }
+
+  const newStart = new Date(newStartsAtUtc);
+  if (newStart.getTime() <= Date.now()) {
+    return { ok: false, code: "PAST", message: "Não é possível reagendar para o passado." };
+  }
+
+  const service = state.services.find((s) => s.id === apt.service_id);
+  const totalMinutes =
+    (service?.duration_minutes ?? 30) + (service?.buffer_minutes ?? 0);
+  const newEnd = addMinutes(newStart, totalMinutes);
+
+  const hasConflict = state.appointments.some((existing) => {
+    if (existing.id === apt.id || existing.status === "cancelled") return false;
+    const exStart = new Date(existing.starts_at).getTime();
+    const exEnd = new Date(existing.ends_at).getTime();
+    return newStart.getTime() < exEnd && newEnd.getTime() > exStart;
+  });
+
+  if (hasConflict) {
+    return {
+      ok: false,
+      code: "CONFLICT",
+      message: "O novo horário acabou de ser ocupado. Escolha outro horário livre.",
+    };
+  }
+
+  const previousStartsAt = apt.starts_at;
+  apt.starts_at = newStart.toISOString();
+  apt.ends_at = newEnd.toISOString();
+
+  state.appointmentEvents.unshift({
+    id: crypto.randomUUID(),
+    appointment_id: apt.id,
+    organization_id: state.organization.id,
+    event_type: "rescheduled",
+    actor: "customer",
+    metadata: {
+      customer_name: apt.customer_name,
+      previous_starts_at: previousStartsAt,
+      new_starts_at: apt.starts_at,
+    },
+    created_at: new Date().toISOString(),
+  });
+
+  return { ok: true, starts_at: apt.starts_at, ends_at: apt.ends_at };
 }

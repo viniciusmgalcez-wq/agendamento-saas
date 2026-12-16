@@ -1,18 +1,34 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import { addDays, format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { TZDate } from "@date-fns/tz";
 import {
   CalendarPlus,
+  CalendarClock,
   CheckCircle2,
   XCircle,
   Loader2,
   ArrowRight,
 } from "lucide-react";
-import type { PublicAppointmentView } from "@/types/database";
-import { cancelBookingByTokenAction } from "@/app/actions/booking";
-import { formatInTimezone } from "@/lib/slots";
-import { formatCurrency } from "@/lib/utils";
+import type {
+  BusySlot,
+  PublicAppointmentView,
+  PublicOrganization,
+} from "@/types/database";
+import {
+  cancelBookingByTokenAction,
+  getBusySlotsForDateAction,
+  rescheduleBookingByTokenAction,
+} from "@/app/actions/booking";
+import {
+  calculateAvailableSlots,
+  formatInTimezone,
+  type AvailableSlot,
+} from "@/lib/slots";
+import { cn, formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -25,15 +41,157 @@ import {
 
 export function ManageBookingClient({
   appointment,
+  organization,
+  serverNowIso,
 }: {
   appointment: PublicAppointmentView;
+  organization: PublicOrganization | null;
+  serverNowIso: string;
 }) {
   const [status, setStatus] = useState(appointment.status);
+  const [startsAt, setStartsAt] = useState(appointment.starts_at);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  // Reschedule UI state
+  const [showReschedule, setShowReschedule] = useState(false);
+  const [selectedDateStr, setSelectedDateStr] = useState<string>("");
+  const [busySlots, setBusySlots] = useState<BusySlot[]>([]);
+  const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null);
+  const [loadingSlots, startSlotsTransition] = useTransition();
+
+  const enabledDays = useMemo(
+    () =>
+      new Set(
+        (organization?.availability_rules ?? [])
+          .filter((r) => r.enabled)
+          .map((r) => r.day_of_week)
+      ),
+    [organization]
+  );
+
+  const overridesByDate = useMemo(
+    () =>
+      new Map(
+        (organization?.availability_overrides ?? []).map((ov) => [
+          ov.override_date,
+          ov,
+        ])
+      ),
+    [organization]
+  );
+
+  const dateOptions = useMemo(() => {
+    const baseInTz = new TZDate(
+      new Date(serverNowIso).getTime(),
+      appointment.organization_timezone
+    );
+    return Array.from({ length: 14 }, (_, idx) => {
+      const d = addDays(baseInTz, idx + 1);
+      const dateStr = format(d, "yyyy-MM-dd");
+      const override = overridesByDate.get(dateStr);
+      const enabled = override
+        ? !override.is_blocked
+        : enabledDays.has(d.getDay());
+      return {
+        dateStr,
+        weekdayShort: format(d, "EEE", { locale: ptBR }),
+        dayNum: format(d, "dd"),
+        monthShort: format(d, "MMM", { locale: ptBR }),
+        enabled,
+      };
+    });
+  }, [
+    serverNowIso,
+    appointment.organization_timezone,
+    enabledDays,
+    overridesByDate,
+  ]);
+
+  const availableSlots = useMemo(() => {
+    if (!organization || !selectedDateStr) return [];
+    const matchingService = organization.services.find(
+      (s) => s.name === appointment.service_name
+    );
+    return calculateAvailableSlots({
+      dateStr: selectedDateStr,
+      timezone: appointment.organization_timezone,
+      durationMinutes: appointment.duration_minutes,
+      bufferMinutes: matchingService?.buffer_minutes ?? 0,
+      availabilityRules: organization.availability_rules,
+      availabilityOverrides: organization.availability_overrides ?? [],
+      busySlots,
+      now: new Date(serverNowIso),
+    });
+  }, [
+    organization,
+    selectedDateStr,
+    appointment.organization_timezone,
+    appointment.duration_minutes,
+    appointment.service_name,
+    busySlots,
+    serverNowIso,
+  ]);
+
+  const loadSlotsForDate = (dateStr: string) => {
+    setSelectedDateStr(dateStr);
+    setSelectedSlot(null);
+    setError(null);
+    startSlotsTransition(async () => {
+      const busy = await getBusySlotsForDateAction(
+        appointment.organization_slug,
+        dateStr,
+        appointment.organization_timezone
+      );
+      setBusySlots(busy);
+    });
+  };
+
+  const handleOpenReschedule = () => {
+    setShowReschedule((prev) => {
+      const next = !prev;
+      if (next && !selectedDateStr) {
+        const firstEnabled = dateOptions.find((d) => d.enabled);
+        if (firstEnabled) {
+          loadSlotsForDate(firstEnabled.dateStr);
+        }
+      }
+      return next;
+    });
+    setError(null);
+    setSuccessMsg(null);
+  };
+
+  const handleConfirmReschedule = () => {
+    if (!selectedSlot) return;
+    setError(null);
+    setSuccessMsg(null);
+    startTransition(async () => {
+      const res = await rescheduleBookingByTokenAction(
+        appointment.cancellation_token,
+        selectedSlot.startsAtUtc,
+        appointment.organization_slug
+      );
+      if (!res.ok || !res.startsAtUtc) {
+        setError(res.error ?? "Não foi possível reagendar.");
+        if (res.conflict && selectedDateStr) {
+          loadSlotsForDate(selectedDateStr);
+        }
+        return;
+      }
+      setStartsAt(res.startsAtUtc);
+      setShowReschedule(false);
+      setSelectedSlot(null);
+      setSuccessMsg(
+        "Horário reagendado com sucesso! O horário anterior foi liberado automaticamente."
+      );
+    });
+  };
 
   const handleCancel = () => {
     setError(null);
+    setSuccessMsg(null);
     startTransition(async () => {
       const res = await cancelBookingByTokenAction(
         appointment.cancellation_token,
@@ -44,6 +202,7 @@ export function ManageBookingClient({
         return;
       }
       setStatus("cancelled");
+      setShowReschedule(false);
     });
   };
 
@@ -69,7 +228,7 @@ export function ManageBookingClient({
           </Badge>
         </div>
         <CardDescription>
-          Gerenciamento seguro da sua reserva (sem necessidade de login)
+          Gerenciamento seguro da sua reserva (reagendamento atômico protegido por GiST)
         </CardDescription>
       </CardHeader>
 
@@ -91,11 +250,8 @@ export function ManageBookingClient({
           </div>
           <div className="flex justify-between gap-4">
             <span className="text-slate-500">Data e horário</span>
-            <span className="font-semibold text-emerald-700">
-              {formatInTimezone(
-                appointment.starts_at,
-                appointment.organization_timezone
-              )}
+            <span className="font-semibold text-emerald-700" data-testid="booking-datetime">
+              {formatInTimezone(startsAt, appointment.organization_timezone)}
             </span>
           </div>
           <div className="flex justify-between gap-4">
@@ -115,6 +271,13 @@ export function ManageBookingClient({
           )}
         </div>
 
+        {successMsg && (
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+
         {error && (
           <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
             {error}
@@ -122,30 +285,125 @@ export function ManageBookingClient({
         )}
 
         {status === "confirmed" ? (
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <a
-              href={`/api/appointments/${appointment.cancellation_token}/ics`}
-              className="flex-1"
-            >
-              <Button variant="primary" className="w-full">
-                <CalendarPlus className="h-4 w-4" />
-                Adicionar ao Calendário (.ics)
-              </Button>
-            </a>
-            <Button
-              variant="outline"
-              className="border-red-200 text-red-700 hover:bg-red-50"
-              disabled={isPending}
-              onClick={handleCancel}
-              data-testid="cancel-booking-button"
-            >
-              {isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <XCircle className="h-4 w-4" />
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2.5">
+              <a
+                href={`/api/appointments/${appointment.cancellation_token}/ics`}
+                className="flex-1 min-w-[180px]"
+              >
+                <Button variant="primary" className="w-full">
+                  <CalendarPlus className="h-4 w-4" />
+                  Calendário (.ics)
+                </Button>
+              </a>
+
+              {organization && (
+                <Button
+                  variant="outline"
+                  onClick={handleOpenReschedule}
+                  disabled={isPending}
+                  data-testid="toggle-reschedule-button"
+                >
+                  <CalendarClock className="h-4 w-4" />
+                  {showReschedule ? "Fechar reagendamento" : "Reagendar"}
+                </Button>
               )}
-              Cancelar reserva
-            </Button>
+
+              <Button
+                variant="outline"
+                className="border-red-200 text-red-700 hover:bg-red-50"
+                disabled={isPending}
+                onClick={handleCancel}
+                data-testid="cancel-booking-button"
+              >
+                {isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <XCircle className="h-4 w-4" />
+                )}
+                Cancelar
+              </Button>
+            </div>
+
+            {showReschedule && organization && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-4">
+                <p className="text-sm font-semibold text-slate-900">
+                  Escolha a nova data e horário
+                </p>
+
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {dateOptions.map((opt) => {
+                    const isSelected = selectedDateStr === opt.dateStr;
+                    return (
+                      <button
+                        key={opt.dateStr}
+                        type="button"
+                        disabled={!opt.enabled}
+                        onClick={() => loadSlotsForDate(opt.dateStr)}
+                        className={cn(
+                          "flex min-w-[62px] flex-col items-center rounded-lg border px-2.5 py-2 text-center text-xs transition-all cursor-pointer",
+                          !opt.enabled &&
+                            "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300",
+                          opt.enabled &&
+                            !isSelected &&
+                            "border-slate-200 bg-white text-slate-700 hover:border-emerald-400",
+                          isSelected &&
+                            "border-emerald-600 bg-emerald-600 text-white"
+                        )}
+                      >
+                        <span className="uppercase text-[10px]">{opt.weekdayShort}</span>
+                        <span className="text-base font-bold">{opt.dayNum}</span>
+                        <span className="capitalize text-[10px]">{opt.monthShort}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {loadingSlots ? (
+                  <div className="flex items-center justify-center py-5 text-xs text-slate-500">
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Buscando horários disponíveis...
+                  </div>
+                ) : availableSlots.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-slate-500">
+                    Nenhum horário livre nesta data. Selecione outro dia.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-4 gap-2">
+                    {availableSlots.map((slot) => {
+                      const isSelected =
+                        selectedSlot?.startsAtUtc === slot.startsAtUtc;
+                      return (
+                        <button
+                          key={slot.startsAtUtc}
+                          type="button"
+                          onClick={() => setSelectedSlot(slot)}
+                          className={cn(
+                            "rounded-lg border px-2 py-1.5 text-xs font-medium cursor-pointer",
+                            isSelected
+                              ? "border-emerald-600 bg-emerald-600 text-white"
+                              : "border-slate-200 bg-white text-slate-800 hover:border-emerald-500"
+                          )}
+                        >
+                          {slot.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <Button
+                  variant="primary"
+                  className="w-full"
+                  disabled={!selectedSlot || isPending}
+                  onClick={handleConfirmReschedule}
+                  data-testid="confirm-reschedule-button"
+                >
+                  {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Confirmar novo horário
+                </Button>
+              </div>
+            )}
           </div>
         ) : (
           <div className="space-y-4">

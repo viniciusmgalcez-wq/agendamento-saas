@@ -112,3 +112,19 @@ export interface PublicAppointmentView {
   organization_slug: string;
   organization_timezone: string;
 }
+
+export type AppointmentEventType =
+  | "created"
+  | "rescheduled"
+  | "cancelled"
+  | "completed";
+
+export interface AppointmentEvent {
+  id: string;
+  appointment_id: string;
+  organization_id: string;
+  event_type: AppointmentEventType;
+  actor: "customer" | "owner" | "system";
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
