@@ -12,6 +12,7 @@ import type {
   PublicAppointmentView,
   PublicOrganization,
   Service,
+  StaffMember,
   WaitlistEntry,
   WaitlistStatus,
   WebhookDelivery,
@@ -19,6 +20,7 @@ import type {
 
 interface DemoState {
   organization: Organization;
+  staffMembers: StaffMember[];
   services: Service[];
   availabilityRules: AvailabilityRule[];
   availabilityOverrides: AvailabilityOverride[];
@@ -71,6 +73,26 @@ function createInitialDemoState(): DemoState {
       created_at: nowIso,
       updated_at: nowIso,
     },
+    staffMembers: [
+      {
+        id: "99999999-9999-4999-8999-999999999991",
+        organization_id: DEMO_ORG_ID,
+        name: "Dra. Camila Rocha",
+        role_title: "Nutricionista Clínica",
+        email: "camila@clinicaaurora.dev",
+        active: true,
+        created_at: nowIso,
+      },
+      {
+        id: "99999999-9999-4999-8999-999999999992",
+        organization_id: DEMO_ORG_ID,
+        name: "Dr. Henrique Silva",
+        role_title: "Nutricionista Esportivo",
+        email: "henrique@clinicaaurora.dev",
+        active: true,
+        created_at: nowIso,
+      },
+    ],
     services: [
       {
         id: "33333333-3333-4333-8333-333333333331",
@@ -81,6 +103,7 @@ function createInitialDemoState(): DemoState {
         duration_minutes: 60,
         buffer_minutes: 15,
         price_cents: 28000,
+        deposit_cents: 5000,
         active: true,
         created_at: nowIso,
       },
@@ -93,6 +116,7 @@ function createInitialDemoState(): DemoState {
         duration_minutes: 30,
         buffer_minutes: 0,
         price_cents: 15000,
+        deposit_cents: 0,
         active: true,
         created_at: nowIso,
       },
@@ -105,6 +129,7 @@ function createInitialDemoState(): DemoState {
         duration_minutes: 45,
         buffer_minutes: 10,
         price_cents: 19000,
+        deposit_cents: 0,
         active: true,
         created_at: nowIso,
       },
@@ -226,17 +251,17 @@ function createInitialDemoState(): DemoState {
 }
 
 const globalForDemo = globalThis as unknown as {
-  __agendaFlowDemoV6?: DemoState;
+  __agendaFlowDemoV7?: DemoState;
 };
 
 export function getDemoState(): DemoState {
   if (
-    !globalForDemo.__agendaFlowDemoV6 ||
-    !Array.isArray(globalForDemo.__agendaFlowDemoV6.webhooks)
+    !globalForDemo.__agendaFlowDemoV7 ||
+    !Array.isArray(globalForDemo.__agendaFlowDemoV7.staffMembers)
   ) {
-    globalForDemo.__agendaFlowDemoV6 = createInitialDemoState();
+    globalForDemo.__agendaFlowDemoV7 = createInitialDemoState();
   }
-  return globalForDemo.__agendaFlowDemoV6;
+  return globalForDemo.__agendaFlowDemoV7;
 }
 
 export function getDemoPublicOrganization(slug: string): PublicOrganization | null {
@@ -259,6 +284,7 @@ export function getDemoPublicOrganization(slug: string): PublicOrganization | nu
           duration_minutes,
           buffer_minutes,
           price_cents,
+          deposit_cents,
         }) => ({
           id,
           name,
@@ -266,17 +292,22 @@ export function getDemoPublicOrganization(slug: string): PublicOrganization | nu
           duration_minutes,
           buffer_minutes,
           price_cents,
+          deposit_cents,
         })
       ),
     availability_rules: state.availabilityRules.filter((r) => r.enabled),
     availability_overrides: state.availabilityOverrides,
+    staff_members: state.staffMembers
+      .filter((st) => st.active)
+      .map(({ id, name, role_title }) => ({ id, name, role_title })),
   };
 }
 
 export function getDemoBusySlots(
   slug: string,
   fromIso: string,
-  toIso: string
+  toIso: string,
+  staffId?: string | null
 ): BusySlot[] {
   const state = getDemoState();
   if (state.organization.slug !== slug) return [];
@@ -287,6 +318,7 @@ export function getDemoBusySlots(
   return state.appointments
     .filter((a) => {
       if (a.status === "cancelled") return false;
+      if (staffId && a.staff_id && a.staff_id !== staffId) return false;
       const startMs = new Date(a.starts_at).getTime();
       const endMs = new Date(a.ends_at).getTime();
       return startMs < toMs && endMs > fromMs;
@@ -298,6 +330,7 @@ export function getDemoBusySlots(
 export function createDemoAppointment(input: {
   orgSlug: string;
   serviceId: string;
+  staffId?: string;
   startsAtUtc: string;
   customerName: string;
   customerEmail: string;
@@ -333,9 +366,29 @@ export function createDemoAppointment(input: {
   const startMs = startDate.getTime();
   const endMs = endDate.getTime();
 
-  // Mirrors PostgreSQL EXCLUDE USING gist (organization_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&)
+  const activeStaff = state.staffMembers.filter((s) => s.active);
+  let chosenStaff = input.staffId
+    ? activeStaff.find((s) => s.id === input.staffId)
+    : activeStaff.find(
+        (s) =>
+          !state.appointments.some((existing) => {
+            if (existing.status === "cancelled" || existing.staff_id !== s.id)
+              return false;
+            const exStart = new Date(existing.starts_at).getTime();
+            const exEnd = new Date(existing.ends_at).getTime();
+            return startMs < exEnd && endMs > exStart;
+          })
+      );
+
+  if (!chosenStaff && activeStaff.length > 0 && !input.staffId) {
+    chosenStaff = activeStaff[0];
+  }
+
   const hasConflict = state.appointments.some((existing) => {
     if (existing.status === "cancelled") return false;
+    if (chosenStaff && existing.staff_id && existing.staff_id !== chosenStaff.id) {
+      return false;
+    }
     const exStart = new Date(existing.starts_at).getTime();
     const exEnd = new Date(existing.ends_at).getTime();
     return startMs < exEnd && endMs > exStart;
@@ -355,6 +408,8 @@ export function createDemoAppointment(input: {
     cancellation_token: crypto.randomUUID(),
     organization_id: state.organization.id,
     service_id: service.id,
+    staff_id: chosenStaff?.id ?? null,
+    staff_name: chosenStaff?.name ?? null,
     service_name: service.name,
     service_price_cents: service.price_cents,
     customer_name: input.customerName.trim(),

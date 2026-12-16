@@ -21,10 +21,12 @@ import {
   availabilityOverrideSchema,
   organizationSettingsSchema,
   serviceSchema,
+  staffSchema,
   updateAvailabilitySchema,
   webhookSchema,
   type AvailabilityOverrideInput,
   type ServiceInput,
+  type StaffInput,
   type WebhookInput,
 } from "@/lib/validations";
 import type {
@@ -59,6 +61,7 @@ export async function createServiceAction(
       duration_minutes: parsed.data.durationMinutes,
       buffer_minutes: parsed.data.bufferMinutes,
       price_cents: parsed.data.priceCents,
+      deposit_cents: parsed.data.depositCents,
       active: true,
       created_at: new Date().toISOString(),
     });
@@ -75,6 +78,7 @@ export async function createServiceAction(
     duration_minutes: parsed.data.durationMinutes,
     buffer_minutes: parsed.data.bufferMinutes,
     price_cents: parsed.data.priceCents,
+    deposit_cents: parsed.data.depositCents,
     active: true,
   });
 
@@ -625,4 +629,102 @@ export async function notifyOrgCancellationWebhook(
     appointment_id: appointmentId,
     cancelled_at: new Date().toISOString(),
   });
+}
+
+export async function createStaffAction(
+  organizationId: string,
+  rawInput: StaffInput
+): Promise<ActionResponse> {
+  const parsed = staffSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Dados do profissional inválidos.",
+    };
+  }
+
+  if (!isSupabaseConfigured()) {
+    const state = getDemoState();
+    state.staffMembers.push({
+      id: crypto.randomUUID(),
+      organization_id: state.organization.id,
+      name: parsed.data.name,
+      role_title: parsed.data.roleTitle || null,
+      email: parsed.data.email || null,
+      active: true,
+      created_at: new Date().toISOString(),
+    });
+    revalidatePath("/dashboard");
+    revalidatePath(`/agendar/${state.organization.slug}`);
+    return { ok: true };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("staff_members").insert({
+    organization_id: organizationId,
+    name: parsed.data.name,
+    role_title: parsed.data.roleTitle || null,
+    email: parsed.data.email || null,
+    active: true,
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+export async function toggleStaffAction(
+  staffId: string,
+  active: boolean
+): Promise<ActionResponse> {
+  if (!isSupabaseConfigured()) {
+    const state = getDemoState();
+    const target = state.staffMembers.find((s) => s.id === staffId);
+    if (!target) return { ok: false, error: "Profissional não encontrado." };
+    target.active = active;
+    revalidatePath("/dashboard");
+    revalidatePath(`/agendar/${state.organization.slug}`);
+    return { ok: true };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("staff_members")
+    .update({ active })
+    .eq("id", staffId);
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+export async function deleteStaffAction(
+  staffId: string
+): Promise<ActionResponse> {
+  if (!isSupabaseConfigured()) {
+    const state = getDemoState();
+    state.staffMembers = state.staffMembers.filter((s) => s.id !== staffId);
+    revalidatePath("/dashboard");
+    revalidatePath(`/agendar/${state.organization.slug}`);
+    return { ok: true };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("staff_members")
+    .delete()
+    .eq("id", staffId);
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  revalidatePath("/dashboard");
+  return { ok: true };
 }

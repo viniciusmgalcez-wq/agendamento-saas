@@ -25,10 +25,12 @@ import {
   CalendarDays,
   List,
   Users,
+  UserCheck,
   Webhook,
 } from "lucide-react";
 import { AuditTimeline } from "@/components/audit-timeline";
 import { ShareEmbedPanel } from "@/components/share-embed-panel";
+import { StaffPanel } from "@/components/staff-panel";
 import { WebhooksPanel } from "@/components/webhooks-panel";
 import { WeeklyCalendar } from "@/components/weekly-calendar";
 import type { DashboardData } from "@/lib/queries";
@@ -67,6 +69,7 @@ import { Label } from "@/components/ui/label";
 type TabId =
   | "appointments"
   | "waitlist"
+  | "staff"
   | "services"
   | "availability"
   | "overrides"
@@ -95,6 +98,7 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
   const [serviceDuration, setServiceDuration] = useState("45");
   const [serviceBuffer, setServiceBuffer] = useState("10");
   const [servicePrice, setServicePrice] = useState("150");
+  const [serviceDeposit, setServiceDeposit] = useState("0");
 
   // Availability state
   const [rules, setRules] = useState<AvailabilityRule[]>(
@@ -209,12 +213,16 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
     setFeedback(null);
     startTransition(async () => {
       const priceCents = Math.round(Number(servicePrice.replace(",", ".")) * 100);
+      const depositCents = Math.round(
+        Number(serviceDeposit.replace(",", ".")) * 100
+      );
       const res = await createServiceAction(initialData.organization.id, {
         name: serviceName,
         description: serviceDesc,
         durationMinutes: Number(serviceDuration),
         bufferMinutes: Number(serviceBuffer) || 0,
         priceCents: Number.isNaN(priceCents) ? 0 : priceCents,
+        depositCents: Number.isNaN(depositCents) ? 0 : depositCents,
       });
       if (!res.ok) {
         setFeedback({ type: "err", text: res.error ?? "Erro ao criar serviço." });
@@ -436,6 +444,11 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
               label: `Lista de Espera (${initialData.waitlistEntries.filter((w) => w.status === "waiting").length})`,
               icon: Users,
             },
+            {
+              id: "staff" as const,
+              label: `Equipe (${initialData.staffMembers.filter((s) => s.active).length})`,
+              icon: UserCheck,
+            },
             { id: "services" as const, label: "Serviços", icon: Briefcase },
             { id: "availability" as const, label: "Disponibilidade", icon: Clock },
             { id: "overrides" as const, label: "Bloqueios / Feriados", icon: CalendarOff },
@@ -575,7 +588,8 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                           </Badge>
                         </div>
                         <p className="text-sm text-slate-600">
-                          {apt.service_name} ·{" "}
+                          {apt.service_name}
+                          {apt.staff_name ? ` (${apt.staff_name})` : ""} ·{" "}
                           <strong>
                             {formatInTimezone(
                               apt.starts_at,
@@ -720,6 +734,15 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
           </Card>
         )}
 
+        {/* TAB 1C: Team / Staff */}
+        {activeTab === "staff" && (
+          <StaffPanel
+            organizationId={initialData.organization.id}
+            staffMembers={initialData.staffMembers}
+            onFeedback={setFeedback}
+          />
+        )}
+
         {/* TAB 2: Services */}
         {activeTab === "services" && (
           <div className="grid gap-6 lg:grid-cols-12">
@@ -747,6 +770,9 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                           ? ` + ${service.buffer_minutes} min buffer`
                           : ""}{" "}
                         · {formatCurrency(service.price_cents)}
+                        {service.deposit_cents > 0
+                          ? ` (Sinal ${formatCurrency(service.deposit_cents)})`
+                          : ""}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -798,9 +824,9 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                       placeholder="Breve resumo do atendimento"
                     />
                   </div>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <Label htmlFor="svc-duration">Duração (m)</Label>
+                      <Label htmlFor="svc-duration">Duração (min)</Label>
                       <Input
                         id="svc-duration"
                         type="number"
@@ -812,7 +838,7 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="svc-buffer">Buffer (m)</Label>
+                      <Label htmlFor="svc-buffer">Buffer (min)</Label>
                       <Input
                         id="svc-buffer"
                         type="number"
@@ -832,6 +858,17 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                         required
                         value={servicePrice}
                         onChange={(e) => setServicePrice(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="svc-deposit">Sinal Stripe (R$)</Label>
+                      <Input
+                        id="svc-deposit"
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={serviceDeposit}
+                        onChange={(e) => setServiceDeposit(e.target.value)}
                       />
                     </div>
                   </div>

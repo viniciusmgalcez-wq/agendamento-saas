@@ -8,6 +8,11 @@ export const createBookingSchema = z.object({
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
       "Serviço inválido"
     ),
+  staffId: z
+    .string()
+    .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
+    .optional()
+    .or(z.literal("")),
   startsAtUtc: z.string().datetime({ message: "Horário inválido" }),
   customerName: z
     .string()
@@ -57,6 +62,11 @@ export const serviceSchema = z.object({
     .number()
     .int()
     .min(0, "Preço não pode ser negativo"),
+  depositCents: z.coerce
+    .number()
+    .int()
+    .min(0, "Sinal não pode ser negativo")
+    .default(0),
 });
 
 export type ServiceInput = z.infer<typeof serviceSchema>;
@@ -179,3 +189,11 @@ export const webhookSchema = z.object({
 });
 
 export type WebhookInput = z.infer<typeof webhookSchema>;
+
+export const staffSchema = z.object({
+  name: z.string().trim().min(2, "Nome muito curto").max(100),
+  roleTitle: z.string().trim().max(80).optional().or(z.literal("")),
+  email: z.string().trim().email("E-mail inválido").optional().or(z.literal("")),
+});
+
+export type StaffInput = z.infer<typeof staffSchema>;

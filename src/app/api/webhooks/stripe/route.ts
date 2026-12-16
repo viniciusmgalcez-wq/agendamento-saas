@@ -42,6 +42,25 @@ export async function POST(request: Request) {
   switch (event.type) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
+
+      // Case A: Upfront deposit payment for a pending_payment appointment hold
+      if (
+        session.metadata?.type === "appointment_deposit" &&
+        session.metadata.appointment_id
+      ) {
+        await supabase
+          .from("appointments")
+          .update({
+            status: "confirmed",
+            payment_expires_at: null,
+            stripe_checkout_session_id: session.id,
+          })
+          .eq("id", session.metadata.appointment_id)
+          .eq("status", "pending_payment");
+        break;
+      }
+
+      // Case B: Organization SaaS Pro subscription upgrade
       const orgId = session.metadata?.organization_id;
       if (orgId) {
         await supabase
@@ -56,6 +75,21 @@ export async function POST(request: Request) {
                 : null,
           })
           .eq("id", orgId);
+      }
+      break;
+    }
+
+    case "checkout.session.expired": {
+      const session = event.data.object as Stripe.Checkout.Session;
+      if (
+        session.metadata?.type === "appointment_deposit" &&
+        session.metadata.appointment_id
+      ) {
+        await supabase
+          .from("appointments")
+          .update({ status: "cancelled" })
+          .eq("id", session.metadata.appointment_id)
+          .eq("status", "pending_payment");
       }
       break;
     }

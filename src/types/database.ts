@@ -1,5 +1,25 @@
 export type PlanType = "free" | "pro";
-export type AppointmentStatus = "confirmed" | "cancelled" | "completed";
+export type AppointmentStatus =
+  | "pending_payment"
+  | "confirmed"
+  | "cancelled"
+  | "completed";
+
+export interface StaffMember {
+  id: string;
+  organization_id: string;
+  name: string;
+  role_title: string | null;
+  email: string | null;
+  active: boolean;
+  created_at?: string;
+}
+
+export interface PublicStaffMember {
+  id: string;
+  name: string;
+  role_title: string | null;
+}
 
 export interface Organization {
   id: string;
@@ -23,6 +43,7 @@ export interface Service {
   duration_minutes: number;
   buffer_minutes: number;
   price_cents: number;
+  deposit_cents: number;
   active: boolean;
   created_at?: string;
 }
@@ -55,6 +76,8 @@ export interface Appointment {
   cancellation_token: string;
   organization_id: string;
   service_id: string;
+  staff_id?: string | null;
+  staff_name?: string | null;
   service_name?: string;
   service_price_cents?: number;
   customer_name: string;
@@ -66,6 +89,7 @@ export interface Appointment {
   /** ISO 8601 UTC string */
   ends_at: string;
   status: AppointmentStatus;
+  payment_expires_at?: string | null;
   created_at: string;
 }
 
@@ -83,6 +107,7 @@ export interface PublicService {
   duration_minutes: number;
   buffer_minutes: number;
   price_cents: number;
+  deposit_cents: number;
 }
 
 export interface PublicOrganization {
@@ -94,6 +119,7 @@ export interface PublicOrganization {
   services: PublicService[];
   availability_rules: AvailabilityRule[];
   availability_overrides: AvailabilityOverride[];
+  staff_members: PublicStaffMember[];
 }
 
 export interface PublicAppointmentView {

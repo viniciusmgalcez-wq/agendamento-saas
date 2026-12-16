@@ -17,6 +17,7 @@ import type {
   PublicAppointmentView,
   PublicOrganization,
   Service,
+  StaffMember,
   WaitlistEntry,
   WebhookDelivery,
 } from "@/types/database";
@@ -43,18 +44,21 @@ export async function getPublicOrganizationBySlug(
     services: (parsed.services ?? []).map((s) => ({
       ...s,
       buffer_minutes: s.buffer_minutes ?? 0,
+      deposit_cents: s.deposit_cents ?? 0,
     })),
     availability_overrides: parsed.availability_overrides ?? [],
+    staff_members: parsed.staff_members ?? [],
   };
 }
 
 export async function getBusySlotsForOrg(
   slug: string,
   fromIso: string,
-  toIso: string
+  toIso: string,
+  staffId?: string | null
 ): Promise<BusySlot[]> {
   if (!isSupabaseConfigured()) {
-    return getDemoBusySlots(slug, fromIso, toIso);
+    return getDemoBusySlots(slug, fromIso, toIso, staffId);
   }
 
   const supabase = await createClient();
@@ -62,6 +66,7 @@ export async function getBusySlotsForOrg(
     p_org_slug: slug,
     p_from: fromIso,
     p_to: toIso,
+    p_staff_id: staffId || null,
   });
 
   if (error || !data) {
@@ -98,6 +103,7 @@ export interface DashboardData {
   mode: "supabase" | "demo";
   userEmail: string;
   organization: Organization;
+  staffMembers: StaffMember[];
   services: Service[];
   availabilityRules: AvailabilityRule[];
   availabilityOverrides: AvailabilityOverride[];
@@ -115,6 +121,7 @@ export async function getDashboardData(): Promise<DashboardData | null> {
       mode: "demo",
       userEmail: process.env.NEXT_PUBLIC_DEMO_EMAIL || "demo@agendaflow.dev",
       organization: state.organization,
+      staffMembers: [...(state.staffMembers ?? [])],
       services: state.services,
       availabilityRules: state.availabilityRules,
       availabilityOverrides: [...(state.availabilityOverrides ?? [])].sort((a, b) =>
@@ -154,6 +161,7 @@ export async function getDashboardData(): Promise<DashboardData | null> {
   }
 
   const [
+    staffRes,
     servicesRes,
     rulesRes,
     overridesRes,
@@ -163,6 +171,11 @@ export async function getDashboardData(): Promise<DashboardData | null> {
     webhooksRes,
     deliveriesRes,
   ] = await Promise.all([
+    supabase
+      .from("staff_members")
+      .select("*")
+      .eq("organization_id", org.id)
+      .order("created_at", { ascending: true }),
     supabase
       .from("services")
       .select("*")
@@ -180,7 +193,7 @@ export async function getDashboardData(): Promise<DashboardData | null> {
       .order("override_date", { ascending: true }),
     supabase
       .from("appointments")
-      .select("*, services(name, price_cents)")
+      .select("*, services(name, price_cents), staff_members(name)")
       .eq("organization_id", org.id)
       .order("starts_at", { ascending: true }),
     supabase
@@ -239,12 +252,15 @@ export async function getDashboardData(): Promise<DashboardData | null> {
   const appointments: Appointment[] = (appointmentsRes.data ?? []).map((row) => {
     const typed = row as Appointment & {
       services?: { name?: string; price_cents?: number } | null;
+      staff_members?: { name?: string } | null;
     };
     return {
       id: typed.id,
       cancellation_token: typed.cancellation_token,
       organization_id: typed.organization_id,
       service_id: typed.service_id,
+      staff_id: typed.staff_id ?? null,
+      staff_name: typed.staff_members?.name ?? null,
       service_name: typed.services?.name ?? "Serviço",
       service_price_cents: typed.services?.price_cents ?? 0,
       customer_name: typed.customer_name,
@@ -254,6 +270,7 @@ export async function getDashboardData(): Promise<DashboardData | null> {
       starts_at: typed.starts_at,
       ends_at: typed.ends_at,
       status: typed.status,
+      payment_expires_at: typed.payment_expires_at ?? null,
       created_at: typed.created_at,
     };
   });
@@ -262,9 +279,11 @@ export async function getDashboardData(): Promise<DashboardData | null> {
     mode: "supabase",
     userEmail: user.email ?? "",
     organization: org as Organization,
+    staffMembers: (staffRes.data ?? []) as StaffMember[],
     services: ((servicesRes.data ?? []) as Service[]).map((s) => ({
       ...s,
       buffer_minutes: s.buffer_minutes ?? 0,
+      deposit_cents: s.deposit_cents ?? 0,
     })),
     availabilityRules: fullWeekRules,
     availabilityOverrides: overrides,

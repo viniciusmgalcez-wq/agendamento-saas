@@ -40,6 +40,12 @@ export async function GET(request: Request) {
   }
 
   const admin = createAdminClient();
+
+  // Release any expired pending_payment holds before processing reminders
+  const { data: releasedHolds } = await admin.rpc(
+    "release_expired_payment_holds"
+  );
+
   const { data, error } = await admin.rpc("claim_due_reminders", {
     p_window_hours: 24,
     p_limit: 50,
@@ -72,6 +78,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     ok: true,
+    releasedHolds: Number(releasedHolds ?? 0),
     claimed: reminders.length,
     processed: sentCount,
   });

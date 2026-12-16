@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { isSupabaseConfigured } from "@/lib/env";
+import { getAppUrl, isStripeConfigured, isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
+import { getStripeClient } from "@/lib/stripe";
 import {
   cancelDemoAppointmentByToken,
   createDemoAppointment,
@@ -31,13 +32,14 @@ import type { BusySlot } from "@/types/database";
 export async function getBusySlotsForDateAction(
   orgSlug: string,
   dateStr: string,
-  timezone: string
+  timezone: string,
+  staffId?: string | null
 ): Promise<BusySlot[]> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
     return [];
   }
   const { from, to } = getDayUtcRange(dateStr, timezone);
-  return getBusySlotsForOrg(orgSlug, from, to);
+  return getBusySlotsForOrg(orgSlug, from, to, staffId);
 }
 
 export interface CreateBookingResult {
@@ -45,12 +47,14 @@ export interface CreateBookingResult {
   error?: string;
   conflict?: boolean;
   rateLimited?: boolean;
+  checkoutUrl?: string;
   booking?: {
     id: string;
     cancellationToken: string;
     organizationName: string;
     organizationTimezone: string;
     serviceName: string;
+    staffName?: string | null;
     startsAtUtc: string;
     endsAtUtc: string;
   };
@@ -130,6 +134,7 @@ export async function createBookingAction(
         organizationName: result.orgName,
         organizationTimezone: result.orgTimezone,
         serviceName: result.appointment.service_name ?? "Serviço",
+        staffName: result.appointment.staff_name ?? null,
         startsAtUtc: result.appointment.starts_at,
         endsAtUtc: result.appointment.ends_at,
       },
@@ -137,6 +142,7 @@ export async function createBookingAction(
   }
 
   const supabase = await createClient();
+  const requirePayment = isStripeConfigured();
   const { data, error } = await supabase.rpc("create_public_appointment", {
     p_org_slug: input.orgSlug,
     p_service_id: input.serviceId,
@@ -145,10 +151,11 @@ export async function createBookingAction(
     p_customer_email: input.customerEmail,
     p_customer_phone: input.customerPhone || null,
     p_notes: input.notes || null,
+    p_staff_id: input.staffId || null,
+    p_require_payment: requirePayment,
   });
 
   if (error) {
-    // 23P01 = exclusion_violation from EXCLUDE USING gist (no_overlapping_appointments)
     if (error.code === "23P01") {
       return {
         ok: false,
@@ -169,9 +176,61 @@ export async function createBookingAction(
     organization_name: string;
     organization_timezone: string;
     service_name: string;
+    deposit_cents: number;
+    staff_name?: string | null;
     starts_at: string;
     ends_at: string;
+    status: string;
   };
+
+  // If service requires upfront deposit and Stripe is active, create a 15-min Checkout hold
+  if (created.status === "pending_payment" && created.deposit_cents > 0) {
+    const stripe = getStripeClient();
+    if (stripe) {
+      const appUrl = getAppUrl();
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        customer_email: input.customerEmail,
+        expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
+        line_items: [
+          {
+            price_data: {
+              currency: "brl",
+              unit_amount: created.deposit_cents,
+              product_data: {
+                name: `Sinal: ${created.service_name} — ${created.organization_name}`,
+              },
+            },
+            quantity: 1,
+          },
+        ],
+        metadata: {
+          type: "appointment_deposit",
+          appointment_id: created.id,
+          cancellation_token: created.cancellation_token,
+        },
+        success_url: `${appUrl}/agendamento/${created.cancellation_token}?payment=success`,
+        cancel_url: `${appUrl}/agendar/${input.orgSlug}?payment=cancelled`,
+      });
+
+      if (session.url) {
+        return {
+          ok: true,
+          checkoutUrl: session.url,
+          booking: {
+            id: created.id,
+            cancellationToken: created.cancellation_token,
+            organizationName: created.organization_name,
+            organizationTimezone: created.organization_timezone,
+            serviceName: created.service_name,
+            staffName: created.staff_name ?? null,
+            startsAtUtc: created.starts_at,
+            endsAtUtc: created.ends_at,
+          },
+        };
+      }
+    }
+  }
 
   await sendBookingConfirmationEmail({
     to: input.customerEmail,
@@ -216,6 +275,7 @@ export async function createBookingAction(
       organizationName: created.organization_name,
       organizationTimezone: created.organization_timezone,
       serviceName: created.service_name,
+      staffName: created.staff_name ?? null,
       startsAtUtc: created.starts_at,
       endsAtUtc: created.ends_at,
     },

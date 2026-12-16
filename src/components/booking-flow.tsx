@@ -67,6 +67,7 @@ export function BookingFlow({
   const [selectedService, setSelectedService] = useState<PublicService | null>(
     organization.services[0] ?? null
   );
+  const [selectedStaffId, setSelectedStaffId] = useState<string>("");
   const [selectedDateStr, setSelectedDateStr] = useState<string>(initialDateStr);
   const [busySlots, setBusySlots] = useState<BusySlot[]>(initialBusySlots);
   const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null);
@@ -84,6 +85,7 @@ export function BookingFlow({
     id: string;
     cancellationToken: string;
     serviceName: string;
+    staffName?: string | null;
     startsAtUtc: string;
     customerName: string;
     customerEmail: string;
@@ -158,7 +160,8 @@ export function BookingFlow({
     });
   }, [selectedService, selectedDateStr, organization, busySlots, serverNowIso]);
 
-  const handleDateChange = (newDateStr: string) => {
+  const handleDateChange = (newDateStr: string, staffOverride?: string) => {
+    const activeStaff = staffOverride !== undefined ? staffOverride : selectedStaffId;
     setSelectedDateStr(newDateStr);
     setSelectedSlot(null);
     setErrorMessage(null);
@@ -169,10 +172,16 @@ export function BookingFlow({
       const slots = await getBusySlotsForDateAction(
         organization.slug,
         newDateStr,
-        organization.timezone
+        organization.timezone,
+        activeStaff || null
       );
       setBusySlots(slots);
     });
+  };
+
+  const handleStaffChange = (staffId: string) => {
+    setSelectedStaffId(staffId);
+    handleDateChange(selectedDateStr, staffId);
   };
 
   const handleJoinWaitlist = (e: React.FormEvent) => {
@@ -216,6 +225,7 @@ export function BookingFlow({
       const res = await createBookingAction({
         orgSlug: organization.slug,
         serviceId: selectedService.id,
+        staffId: selectedStaffId || undefined,
         startsAtUtc: selectedSlot.startsAtUtc,
         customerName: values.customerName,
         customerEmail: values.customerEmail,
@@ -226,11 +236,11 @@ export function BookingFlow({
       if (!res.ok || !res.booking) {
         setErrorMessage(res.error ?? "Erro ao confirmar agendamento.");
         if (res.conflict) {
-          // Refresh busy slots so the newly taken slot disappears
           const freshBusy = await getBusySlotsForDateAction(
             organization.slug,
             selectedDateStr,
-            organization.timezone
+            organization.timezone,
+            selectedStaffId || null
           );
           setBusySlots(freshBusy);
           setSelectedSlot(null);
@@ -238,10 +248,16 @@ export function BookingFlow({
         return;
       }
 
+      if (res.checkoutUrl) {
+        window.location.href = res.checkoutUrl;
+        return;
+      }
+
       setConfirmedBooking({
         id: res.booking.id,
         cancellationToken: res.booking.cancellationToken,
         serviceName: res.booking.serviceName,
+        staffName: res.booking.staffName ?? null,
         startsAtUtc: res.booking.startsAtUtc,
         customerName: values.customerName,
         customerEmail: values.customerEmail,
@@ -279,6 +295,14 @@ export function BookingFlow({
                 {confirmedBooking.serviceName}
               </span>
             </div>
+            {confirmedBooking.staffName && (
+              <div className="flex justify-between">
+                <span className="text-slate-500">Profissional</span>
+                <span className="font-medium text-slate-900">
+                  {confirmedBooking.staffName}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="text-slate-500">Data e horário</span>
               <span className="font-medium text-emerald-700">
@@ -370,9 +394,16 @@ export function BookingFlow({
                           {service.description}
                         </p>
                       )}
-                      <div className="mt-2 flex items-center gap-2 text-xs text-slate-600">
-                        <Clock className="h-3.5 w-3.5 text-emerald-600" />
-                        <span>{service.duration_minutes} min</span>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5 text-emerald-600" />
+                          {service.duration_minutes} min
+                        </span>
+                        {service.deposit_cents > 0 && (
+                          <Badge variant="warning">
+                            Sinal: {formatCurrency(service.deposit_cents)}
+                          </Badge>
+                        )}
                       </div>
                     </div>
                     <span className="shrink-0 font-semibold text-slate-900">
@@ -400,6 +431,43 @@ export function BookingFlow({
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
+            {organization.staff_members && organization.staff_members.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-slate-600">
+                  Profissional (opcional)
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleStaffChange("")}
+                    className={cn(
+                      "rounded-lg border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer",
+                      selectedStaffId === ""
+                        ? "border-emerald-600 bg-emerald-600 text-white"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-emerald-400"
+                    )}
+                  >
+                    Qualquer disponível (Round-Robin)
+                  </button>
+                  {organization.staff_members.map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => handleStaffChange(st.id)}
+                      className={cn(
+                        "rounded-lg border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer",
+                        selectedStaffId === st.id
+                          ? "border-emerald-600 bg-emerald-600 text-white"
+                          : "border-slate-200 bg-white text-slate-700 hover:border-emerald-400"
+                      )}
+                    >
+                      {st.name}
+                      {st.role_title ? ` · ${st.role_title}` : ""}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="flex gap-2 overflow-x-auto pb-2">
               {dateOptions.map((opt) => {
                 const isSelected = selectedDateStr === opt.dateStr;
