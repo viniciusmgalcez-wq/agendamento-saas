@@ -643,3 +643,29 @@ export function updateDemoWaitlistStatus(
   }
   return true;
 }
+
+export function anonymizeDemoAppointmentByToken(token: string): boolean {
+  const state = getDemoState();
+  const apt = state.appointments.find((a) => a.cancellation_token === token);
+  if (!apt) return false;
+  apt.customer_name = "Titular Anonimizado (LGPD)";
+  apt.customer_email = `anonimizado+${apt.id.slice(0, 8)}@lgpd.invalid`;
+  apt.customer_phone = null;
+  apt.notes = null;
+  if (apt.status === "confirmed") {
+    apt.status = "cancelled";
+  }
+  state.appointmentEvents.unshift({
+    id: crypto.randomUUID(),
+    appointment_id: apt.id,
+    organization_id: state.organization.id,
+    event_type: "cancelled",
+    actor: "customer",
+    metadata: {
+      customer_name: "Titular Anonimizado (LGPD)",
+      reason: "LGPD Art. 18 self-service request",
+    },
+    created_at: new Date().toISOString(),
+  });
+  return true;
+}

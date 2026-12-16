@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isSafeWebhookUrl } from "@/lib/security";
 
 export const createBookingSchema = z.object({
   orgSlug: z.string().min(2).max(100),
@@ -174,8 +175,14 @@ export const webhookSchema = z.object({
     .string()
     .trim()
     .url("Informe uma URL válida (https://...)")
-    .refine((u) => u.startsWith("http://") || u.startsWith("https://"), {
-      message: "URL deve começar com http:// ou https://",
+    .superRefine((u, ctx) => {
+      const check = isSafeWebhookUrl(u);
+      if (!check.safe) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: check.reason ?? "URL bloqueada pela política de segurança.",
+        });
+      }
     }),
   events: z
     .array(

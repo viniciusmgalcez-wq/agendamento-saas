@@ -129,6 +129,13 @@ export default function HomePage() {
             </CardContent>
           </Card>
         </section>
+
+        <footer className="mt-16 border-t border-slate-200 pt-6 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
+          <span>AgendaFlow — Conformidade LGPD (Lei nº 13.709/2018) & OWASP Security Headers</span>
+          <Link href="/privacidade" className="font-medium text-emerald-700 hover:underline">
+            Política de Privacidade (LGPD)
+          </Link>
+        </footer>
       </main>
     </div>
   );

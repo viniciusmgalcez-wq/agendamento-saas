@@ -143,7 +143,8 @@ export type AppointmentEventType =
   | "created"
   | "rescheduled"
   | "cancelled"
-  | "completed";
+  | "completed"
+  | "anonymized";
 
 export interface AppointmentEvent {
   id: string;

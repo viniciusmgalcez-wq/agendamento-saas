@@ -17,6 +17,7 @@ test.describe("Fluxo E2E de Agendamento, Autoatendimento e Login Demo", () => {
     await page.getByLabel("Nome completo *").fill("Carlos Eduardo");
     await page.getByLabel("E-mail *").fill("carlos.eduardo@example.com");
     await page.getByLabel("WhatsApp / Telefone").fill("(11) 99999-8888");
+    await page.getByTestId("lgpd-consent-checkbox").check();
 
     await page.getByTestId("confirm-booking-button").click();
 

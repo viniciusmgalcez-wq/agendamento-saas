@@ -41,10 +41,11 @@ export async function GET(request: Request) {
 
   const admin = createAdminClient();
 
-  // Release any expired pending_payment holds before processing reminders
-  const { data: releasedHolds } = await admin.rpc(
-    "release_expired_payment_holds"
-  );
+  // Release expired pending_payment holds and purge expired PII per LGPD Art. 15/16 (365 days)
+  const [{ data: releasedHolds }, { data: purgedPii }] = await Promise.all([
+    admin.rpc("release_expired_payment_holds"),
+    admin.rpc("purge_expired_pii", { p_retention_days: 365 }),
+  ]);
 
   const { data, error } = await admin.rpc("claim_due_reminders", {
     p_window_hours: 24,
@@ -79,6 +80,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     ok: true,
     releasedHolds: Number(releasedHolds ?? 0),
+    purgedPii: Number(purgedPii ?? 0),
     claimed: reminders.length,
     processed: sentCount,
   });

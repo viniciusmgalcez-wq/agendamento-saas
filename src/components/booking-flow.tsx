@@ -47,6 +47,9 @@ const customerFormSchema = z.object({
   customerEmail: z.string().trim().email("Informe um e-mail válido"),
   customerPhone: z.string().trim().max(30).optional().or(z.literal("")),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
+  lgpdConsent: z.literal(true, {
+    error: "É necessário concordar com a Política de Privacidade (LGPD).",
+  }),
 });
 
 type CustomerFormValues = z.infer<typeof customerFormSchema>;
@@ -103,6 +106,7 @@ export function BookingFlow({
       customerEmail: "",
       customerPhone: "",
       notes: "",
+      lgpdConsent: false as unknown as true,
     },
   });
 
@@ -684,6 +688,34 @@ export function BookingFlow({
                   className="flex w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                   {...register("notes")}
                 />
+              </div>
+
+              <div className="space-y-1">
+                <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    data-testid="lgpd-consent-checkbox"
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+                    {...register("lgpdConsent")}
+                  />
+                  <span>
+                    Concordo com o tratamento dos meus dados exclusivamente para
+                    este agendamento, conforme a{" "}
+                    <Link
+                      href="/privacidade"
+                      target="_blank"
+                      className="font-medium text-emerald-700 underline"
+                    >
+                      Política de Privacidade (LGPD)
+                    </Link>
+                    .
+                  </span>
+                </label>
+                {errors.lgpdConsent && (
+                  <p className="text-xs text-red-600">
+                    {errors.lgpdConsent.message}
+                  </p>
+                )}
               </div>
 
               {errorMessage && (

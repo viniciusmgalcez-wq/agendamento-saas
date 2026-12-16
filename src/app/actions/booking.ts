@@ -6,6 +6,7 @@ import { getAppUrl, isStripeConfigured, isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { getStripeClient } from "@/lib/stripe";
 import {
+  anonymizeDemoAppointmentByToken,
   cancelDemoAppointmentByToken,
   createDemoAppointment,
   getDemoAppointmentByToken,
@@ -389,6 +390,41 @@ export async function cancelBookingByTokenAction(
     } catch (waitlistErr) {
       console.error("[Waitlist notify] skipped:", waitlistErr);
     }
+  }
+
+  revalidatePath(`/agendamento/${token}`);
+  if (orgSlug) revalidatePath(`/agendar/${orgSlug}`);
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+export async function anonymizeBookingByTokenAction(
+  token: string,
+  orgSlug?: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!/^[0-9a-f-]{36}$/i.test(token)) {
+    return { ok: false, error: "Token inválido." };
+  }
+
+  if (!isSupabaseConfigured()) {
+    const ok = anonymizeDemoAppointmentByToken(token);
+    if (!ok) return { ok: false, error: "Agendamento não encontrado." };
+    revalidatePath(`/agendamento/${token}`);
+    if (orgSlug) revalidatePath(`/agendar/${orgSlug}`);
+    revalidatePath("/dashboard");
+    return { ok: true };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("anonymize_appointment_by_token", {
+    p_token: token,
+  });
+
+  if (error || !data) {
+    return {
+      ok: false,
+      error: error?.message || "Não foi possível anonimizar os dados.",
+    };
   }
 
   revalidatePath(`/agendamento/${token}`);

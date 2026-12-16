@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { getAppUrl, isResendConfigured } from "@/lib/env";
+import { escapeHtml } from "@/lib/security";
 import { formatInTimezone } from "@/lib/slots";
 
 interface BookingConfirmationEmailParams {
@@ -36,6 +37,10 @@ export async function sendBookingConfirmationEmail(
   const from =
     process.env.RESEND_FROM_EMAIL || "AgendaFlow <onboarding@resend.dev>";
 
+  const safeCustomer = escapeHtml(params.customerName);
+  const safeOrg = escapeHtml(params.organizationName);
+  const safeService = escapeHtml(params.serviceName);
+
   const { error } = await resend.emails.send({
     from,
     to: params.to,
@@ -43,11 +48,11 @@ export async function sendBookingConfirmationEmail(
     html: `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #0f172a;">
         <h2 style="margin: 0 0 12px; font-size: 20px;">Agendamento confirmado!</h2>
-        <p style="margin: 0 0 16px; color: #475569;">Olá, <strong>${params.customerName}</strong>.</p>
+        <p style="margin: 0 0 16px; color: #475569;">Olá, <strong>${safeCustomer}</strong>.</p>
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; margin-bottom: 20px;">
-          <p style="margin: 0 0 8px;"><strong>Organização:</strong> ${params.organizationName}</p>
-          <p style="margin: 0 0 8px;"><strong>Serviço:</strong> ${params.serviceName}</p>
-          <p style="margin: 0;"><strong>Data e horário:</strong> ${formattedDate} (${params.timezone})</p>
+          <p style="margin: 0 0 8px;"><strong>Organização:</strong> ${safeOrg}</p>
+          <p style="margin: 0 0 8px;"><strong>Serviço:</strong> ${safeService}</p>
+          <p style="margin: 0;"><strong>Data e horário:</strong> ${formattedDate} (${escapeHtml(params.timezone)})</p>
         </div>
         <div style="margin-bottom: 20px;">
           <a href="${icsUrl}" style="display: inline-block; background: #059669; color: #ffffff; text-decoration: none; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; margin-right: 8px;">

@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { isSupabaseConfigured } from "@/lib/env";
+import { isSafeWebhookUrl } from "@/lib/security";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getDemoState } from "@/lib/demo-store";
 import type { OrganizationWebhook, WebhookEventType } from "@/types/database";
@@ -83,6 +84,15 @@ async function deliverSingleWebhook(
   responseStatus: number | null;
   responseBody: string;
 }> {
+  const urlCheck = isSafeWebhookUrl(webhook.url);
+  if (!urlCheck.safe) {
+    return {
+      success: false,
+      responseStatus: null,
+      responseBody: urlCheck.reason ?? "Blocked by SSRF policy",
+    };
+  }
+
   const envelope = {
     id: crypto.randomUUID(),
     event: eventType,

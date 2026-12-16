@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CheckCircle2,
   History,
+  ShieldAlert,
   XCircle,
 } from "lucide-react";
 import type { AppointmentEvent } from "@/types/database";
@@ -38,6 +39,11 @@ const EVENT_META = {
     label: "Reserva cancelada",
     icon: XCircle,
     badge: "destructive" as const,
+  },
+  anonymized: {
+    label: "Dados anonimizados (LGPD)",
+    icon: ShieldAlert,
+    badge: "outline" as const,
   },
 };
 

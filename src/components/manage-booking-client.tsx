@@ -12,6 +12,8 @@ import {
   XCircle,
   Loader2,
   ArrowRight,
+  Download,
+  ShieldAlert,
 } from "lucide-react";
 import type {
   BusySlot,
@@ -19,6 +21,7 @@ import type {
   PublicOrganization,
 } from "@/types/database";
 import {
+  anonymizeBookingByTokenAction,
   cancelBookingByTokenAction,
   getBusySlotsForDateAction,
   rescheduleBookingByTokenAction,
@@ -50,6 +53,10 @@ export function ManageBookingClient({
 }) {
   const [status, setStatus] = useState(appointment.status);
   const [startsAt, setStartsAt] = useState(appointment.starts_at);
+  const [customerName, setCustomerName] = useState(appointment.customer_name);
+  const [anonymized, setAnonymized] = useState(
+    appointment.customer_name.includes("Anonimizado")
+  );
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -206,6 +213,28 @@ export function ManageBookingClient({
     });
   };
 
+  const handleAnonymize = () => {
+    setError(null);
+    setSuccessMsg(null);
+    startTransition(async () => {
+      const res = await anonymizeBookingByTokenAction(
+        appointment.cancellation_token,
+        appointment.organization_slug
+      );
+      if (!res.ok) {
+        setError(res.error ?? "Não foi possível anonimizar os dados.");
+        return;
+      }
+      setCustomerName("Titular Anonimizado (LGPD)");
+      setAnonymized(true);
+      if (status === "confirmed") setStatus("cancelled");
+      setShowReschedule(false);
+      setSuccessMsg(
+        "Seus dados pessoais foram anonimizados irreversivelmente conforme a LGPD (Art. 18)."
+      );
+    });
+  };
+
   return (
     <Card className="mx-auto max-w-xl">
       <CardHeader>
@@ -262,7 +291,7 @@ export function ManageBookingClient({
           </div>
           <div className="flex justify-between gap-4">
             <span className="text-slate-500">Cliente</span>
-            <span className="text-slate-900">{appointment.customer_name}</span>
+            <span className="text-slate-900">{customerName}</span>
           </div>
           {appointment.notes && (
             <div className="border-t border-slate-200 pt-2 text-xs text-slate-600">
@@ -431,6 +460,35 @@ export function ManageBookingClient({
             </Link>
           </div>
         )}
+
+        {/* LGPD Data Subject Rights (Art. 18) */}
+        <div className="border-t border-slate-200 pt-4 space-y-2.5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Seus direitos — LGPD (Lei nº 13.709/2018)
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={`/api/appointments/${appointment.cancellation_token}/export`}
+            >
+              <Button size="sm" variant="outline">
+                <Download className="h-3.5 w-3.5" />
+                Exportar meus dados (JSON)
+              </Button>
+            </a>
+            {!anonymized && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-red-700 hover:bg-red-50 hover:text-red-800"
+                disabled={isPending}
+                onClick={handleAnonymize}
+              >
+                <ShieldAlert className="h-3.5 w-3.5" />
+                Anonimizar meus dados pessoais
+              </Button>
+            )}
+          </div>
+        </div>
       </CardContent>
     </Card>
   );

@@ -27,8 +27,10 @@ import {
   Users,
   UserCheck,
   Webhook,
+  ShieldCheck,
 } from "lucide-react";
 import { AuditTimeline } from "@/components/audit-timeline";
+import { LgpdPanel } from "@/components/lgpd-panel";
 import { ShareEmbedPanel } from "@/components/share-embed-panel";
 import { StaffPanel } from "@/components/staff-panel";
 import { WebhooksPanel } from "@/components/webhooks-panel";
@@ -76,6 +78,7 @@ type TabId =
   | "webhooks"
   | "history"
   | "share"
+  | "lgpd"
   | "settings";
 
 export function DashboardClient({ initialData }: { initialData: DashboardData }) {
@@ -455,6 +458,7 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
             { id: "webhooks" as const, label: "Webhooks", icon: Webhook },
             { id: "history" as const, label: "Histórico", icon: History },
             { id: "share" as const, label: "QR & Embed", icon: QrCode },
+            { id: "lgpd" as const, label: "LGPD & Segurança", icon: ShieldCheck },
             { id: "settings" as const, label: "Configurações & Plano", icon: Settings },
           ].map(({ id, label, icon: Icon }) => (
             <Button
@@ -1124,6 +1128,9 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
             slug={initialData.organization.slug}
           />
         )}
+
+        {/* TAB 6B: LGPD & Security */}
+        {activeTab === "lgpd" && <LgpdPanel data={initialData} />}
 
         {/* TAB 7: Settings & Plan */}
         {activeTab === "settings" && (
