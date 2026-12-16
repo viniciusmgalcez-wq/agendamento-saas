@@ -1,0 +1,73 @@
+import { Resend } from "resend";
+import { getAppUrl, isResendConfigured } from "@/lib/env";
+import { formatInTimezone } from "@/lib/slots";
+
+interface BookingConfirmationEmailParams {
+  to: string;
+  customerName: string;
+  organizationName: string;
+  serviceName: string;
+  startsAtUtc: string;
+  timezone: string;
+  cancellationToken: string;
+}
+
+export async function sendBookingConfirmationEmail(
+  params: BookingConfirmationEmailParams
+): Promise<{ sent: boolean; skipped?: boolean }> {
+  const formattedDate = formatInTimezone(
+    params.startsAtUtc,
+    params.timezone,
+    "dd/MM/yyyy 'às' HH:mm"
+  );
+
+  const appUrl = getAppUrl();
+  const manageUrl = `${appUrl}/agendamento/${params.cancellationToken}`;
+  const icsUrl = `${appUrl}/api/appointments/${params.cancellationToken}/ics`;
+
+  if (!isResendConfigured()) {
+    console.info(
+      `[Resend skipped - no API key] Confirmation for ${params.to}: ${params.serviceName} @ ${formattedDate} (${params.timezone}) | Manage: ${manageUrl}`
+    );
+    return { sent: false, skipped: true };
+  }
+
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const from =
+    process.env.RESEND_FROM_EMAIL || "AgendaFlow <onboarding@resend.dev>";
+
+  const { error } = await resend.emails.send({
+    from,
+    to: params.to,
+    subject: `Agendamento confirmado: ${params.serviceName} — ${params.organizationName}`,
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #0f172a;">
+        <h2 style="margin: 0 0 12px; font-size: 20px;">Agendamento confirmado!</h2>
+        <p style="margin: 0 0 16px; color: #475569;">Olá, <strong>${params.customerName}</strong>.</p>
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; margin-bottom: 20px;">
+          <p style="margin: 0 0 8px;"><strong>Organização:</strong> ${params.organizationName}</p>
+          <p style="margin: 0 0 8px;"><strong>Serviço:</strong> ${params.serviceName}</p>
+          <p style="margin: 0;"><strong>Data e horário:</strong> ${formattedDate} (${params.timezone})</p>
+        </div>
+        <div style="margin-bottom: 20px;">
+          <a href="${icsUrl}" style="display: inline-block; background: #059669; color: #ffffff; text-decoration: none; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; margin-right: 8px;">
+            Adicionar ao Calendário (.ics)
+          </a>
+          <a href="${manageUrl}" style="display: inline-block; background: #f1f5f9; color: #0f172a; text-decoration: none; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 500;">
+            Gerenciar / Cancelar
+          </a>
+        </div>
+        <p style="margin: 0; font-size: 13px; color: #64748b;">
+          Este link é exclusivo para a sua reserva. Caso precise cancelar, o horário será liberado automaticamente.
+        </p>
+      </div>
+    `,
+  });
+
+  if (error) {
+    console.error("[Resend] Failed to send confirmation email:", error);
+    return { sent: false };
+  }
+
+  return { sent: true };
+}

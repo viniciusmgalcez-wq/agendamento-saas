@@ -1,0 +1,114 @@
+export type PlanType = "free" | "pro";
+export type AppointmentStatus = "confirmed" | "cancelled" | "completed";
+
+export interface Organization {
+  id: string;
+  owner_id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  timezone: string;
+  plan: PlanType;
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Service {
+  id: string;
+  organization_id: string;
+  name: string;
+  description: string | null;
+  duration_minutes: number;
+  buffer_minutes: number;
+  price_cents: number;
+  active: boolean;
+  created_at?: string;
+}
+
+export interface AvailabilityRule {
+  id?: string;
+  organization_id?: string;
+  /** 0 = Sunday, 1 = Monday, ..., 6 = Saturday */
+  day_of_week: number;
+  /** Format: HH:mm (24h) */
+  start_time: string;
+  /** Format: HH:mm (24h) */
+  end_time: string;
+  enabled: boolean;
+}
+
+export interface AvailabilityOverride {
+  id: string;
+  organization_id?: string;
+  /** Format: YYYY-MM-DD */
+  override_date: string;
+  is_blocked: boolean;
+  start_time: string | null;
+  end_time: string | null;
+  reason: string | null;
+}
+
+export interface Appointment {
+  id: string;
+  cancellation_token: string;
+  organization_id: string;
+  service_id: string;
+  service_name?: string;
+  service_price_cents?: number;
+  customer_name: string;
+  customer_email: string;
+  customer_phone: string | null;
+  notes: string | null;
+  /** ISO 8601 UTC string */
+  starts_at: string;
+  /** ISO 8601 UTC string */
+  ends_at: string;
+  status: AppointmentStatus;
+  created_at: string;
+}
+
+export interface BusySlot {
+  /** ISO 8601 UTC string */
+  starts_at: string;
+  /** ISO 8601 UTC string */
+  ends_at: string;
+}
+
+export interface PublicService {
+  id: string;
+  name: string;
+  description: string | null;
+  duration_minutes: number;
+  buffer_minutes: number;
+  price_cents: number;
+}
+
+export interface PublicOrganization {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  timezone: string;
+  services: PublicService[];
+  availability_rules: AvailabilityRule[];
+  availability_overrides: AvailabilityOverride[];
+}
+
+export interface PublicAppointmentView {
+  id: string;
+  cancellation_token: string;
+  customer_name: string;
+  customer_email: string;
+  starts_at: string;
+  ends_at: string;
+  status: AppointmentStatus;
+  notes: string | null;
+  service_name: string;
+  duration_minutes: number;
+  price_cents: number;
+  organization_name: string;
+  organization_slug: string;
+  organization_timezone: string;
+}

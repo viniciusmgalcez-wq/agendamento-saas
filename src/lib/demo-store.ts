@@ -1,0 +1,372 @@
+import { addDays, addMinutes, format } from "date-fns";
+import { TZDate } from "@date-fns/tz";
+import type {
+  Appointment,
+  AppointmentStatus,
+  AvailabilityOverride,
+  AvailabilityRule,
+  BusySlot,
+  Organization,
+  PublicAppointmentView,
+  PublicOrganization,
+  Service,
+} from "@/types/database";
+
+interface DemoState {
+  organization: Organization;
+  services: Service[];
+  availabilityRules: AvailabilityRule[];
+  availabilityOverrides: AvailabilityOverride[];
+  appointments: Appointment[];
+}
+
+const DEMO_ORG_ID = "22222222-2222-4222-8222-222222222222";
+const DEMO_OWNER_ID = "11111111-1111-4111-8111-111111111111";
+
+function getNextBusinessDay(daysAhead: number, hour: number, minute: number): Date {
+  let candidate = addDays(new Date(), daysAhead);
+  while (candidate.getDay() === 0 || candidate.getDay() === 6) {
+    candidate = addDays(candidate, 1);
+  }
+  const zoned = new TZDate(
+    candidate.getFullYear(),
+    candidate.getMonth(),
+    candidate.getDate(),
+    hour,
+    minute,
+    0,
+    "America/Sao_Paulo"
+  );
+  return new Date(zoned.getTime());
+}
+
+function createInitialDemoState(): DemoState {
+  const nowIso = new Date().toISOString();
+  const sampleStart1 = getNextBusinessDay(1, 10, 0);
+  const sampleStart2 = getNextBusinessDay(1, 14, 0);
+  const sampleStart3 = getNextBusinessDay(2, 11, 0);
+  const blockedDate = format(addDays(new Date(), 6), "yyyy-MM-dd");
+
+  return {
+    organization: {
+      id: DEMO_ORG_ID,
+      owner_id: DEMO_OWNER_ID,
+      name: "Clínica Aurora",
+      slug: "clinica-aurora",
+      description:
+        "Atendimento personalizado em nutrição clínica, avaliação metabólica e acompanhamento esportivo.",
+      timezone: "America/Sao_Paulo",
+      plan: "pro",
+      stripe_customer_id: null,
+      stripe_subscription_id: null,
+      created_at: nowIso,
+      updated_at: nowIso,
+    },
+    services: [
+      {
+        id: "33333333-3333-4333-8333-333333333331",
+        organization_id: DEMO_ORG_ID,
+        name: "Consulta Inicial",
+        description:
+          "Avaliação completa, bioimpedância e plano alimentar personalizado.",
+        duration_minutes: 60,
+        buffer_minutes: 15,
+        price_cents: 28000,
+        active: true,
+        created_at: nowIso,
+      },
+      {
+        id: "33333333-3333-4333-8333-333333333332",
+        organization_id: DEMO_ORG_ID,
+        name: "Retorno de Acompanhamento",
+        description:
+          "Ajuste de metas, revisão de exames e evolução de resultados.",
+        duration_minutes: 30,
+        buffer_minutes: 0,
+        price_cents: 15000,
+        active: true,
+        created_at: nowIso,
+      },
+      {
+        id: "33333333-3333-4333-8333-333333333333",
+        organization_id: DEMO_ORG_ID,
+        name: "Orientação Online Rápida",
+        description:
+          "Sessão objetiva por vídeo para dúvidas pontuais e ajustes.",
+        duration_minutes: 45,
+        buffer_minutes: 10,
+        price_cents: 19000,
+        active: true,
+        created_at: nowIso,
+      },
+    ],
+    availabilityRules: [
+      { day_of_week: 0, start_time: "09:00", end_time: "13:00", enabled: false },
+      { day_of_week: 1, start_time: "09:00", end_time: "18:00", enabled: true },
+      { day_of_week: 2, start_time: "09:00", end_time: "18:00", enabled: true },
+      { day_of_week: 3, start_time: "09:00", end_time: "18:00", enabled: true },
+      { day_of_week: 4, start_time: "09:00", end_time: "18:00", enabled: true },
+      { day_of_week: 5, start_time: "09:00", end_time: "17:00", enabled: true },
+      { day_of_week: 6, start_time: "09:00", end_time: "13:00", enabled: false },
+    ],
+    availabilityOverrides: [
+      {
+        id: "55555555-5555-4555-8555-555555555551",
+        organization_id: DEMO_ORG_ID,
+        override_date: blockedDate,
+        is_blocked: true,
+        start_time: null,
+        end_time: null,
+        reason: "Congresso de Nutrição Clínica",
+      },
+    ],
+    appointments: [
+      {
+        id: "44444444-4444-4444-8444-444444444441",
+        cancellation_token: "66666666-6666-4666-8666-666666666661",
+        organization_id: DEMO_ORG_ID,
+        service_id: "33333333-3333-4333-8333-333333333331",
+        service_name: "Consulta Inicial",
+        service_price_cents: 28000,
+        customer_name: "Lucas Ferreira",
+        customer_email: "lucas.ferreira@example.com",
+        customer_phone: "(11) 98888-1234",
+        notes: "Primeira avaliação nutricional",
+        starts_at: sampleStart1.toISOString(),
+        ends_at: addMinutes(sampleStart1, 75).toISOString(),
+        status: "confirmed",
+        created_at: nowIso,
+      },
+      {
+        id: "44444444-4444-4444-8444-444444444442",
+        cancellation_token: "66666666-6666-4666-8666-666666666662",
+        organization_id: DEMO_ORG_ID,
+        service_id: "33333333-3333-4333-8333-333333333332",
+        service_name: "Retorno de Acompanhamento",
+        service_price_cents: 15000,
+        customer_name: "Mariana Costa",
+        customer_email: "mariana.costa@example.com",
+        customer_phone: "(11) 97777-5678",
+        notes: "Trazer exames de sangue",
+        starts_at: sampleStart2.toISOString(),
+        ends_at: addMinutes(sampleStart2, 30).toISOString(),
+        status: "confirmed",
+        created_at: nowIso,
+      },
+      {
+        id: "44444444-4444-4444-8444-444444444443",
+        cancellation_token: "66666666-6666-4666-8666-666666666663",
+        organization_id: DEMO_ORG_ID,
+        service_id: "33333333-3333-4333-8333-333333333333",
+        service_name: "Orientação Online Rápida",
+        service_price_cents: 19000,
+        customer_name: "Rafael Mendes",
+        customer_email: "rafael.mendes@example.com",
+        customer_phone: "(21) 99123-4567",
+        notes: "Revisão de suplementação",
+        starts_at: sampleStart3.toISOString(),
+        ends_at: addMinutes(sampleStart3, 55).toISOString(),
+        status: "completed",
+        created_at: nowIso,
+      },
+    ],
+  };
+}
+
+const globalForDemo = globalThis as unknown as {
+  __agendaFlowDemoV3?: DemoState;
+};
+
+export function getDemoState(): DemoState {
+  if (
+    !globalForDemo.__agendaFlowDemoV3 ||
+    !Array.isArray(globalForDemo.__agendaFlowDemoV3.availabilityOverrides)
+  ) {
+    globalForDemo.__agendaFlowDemoV3 = createInitialDemoState();
+  }
+  return globalForDemo.__agendaFlowDemoV3;
+}
+
+export function getDemoPublicOrganization(slug: string): PublicOrganization | null {
+  const state = getDemoState();
+  if (state.organization.slug !== slug) return null;
+
+  return {
+    id: state.organization.id,
+    name: state.organization.name,
+    slug: state.organization.slug,
+    description: state.organization.description,
+    timezone: state.organization.timezone,
+    services: state.services
+      .filter((s) => s.active)
+      .map(
+        ({
+          id,
+          name,
+          description,
+          duration_minutes,
+          buffer_minutes,
+          price_cents,
+        }) => ({
+          id,
+          name,
+          description,
+          duration_minutes,
+          buffer_minutes,
+          price_cents,
+        })
+      ),
+    availability_rules: state.availabilityRules.filter((r) => r.enabled),
+    availability_overrides: state.availabilityOverrides,
+  };
+}
+
+export function getDemoBusySlots(
+  slug: string,
+  fromIso: string,
+  toIso: string
+): BusySlot[] {
+  const state = getDemoState();
+  if (state.organization.slug !== slug) return [];
+
+  const fromMs = new Date(fromIso).getTime();
+  const toMs = new Date(toIso).getTime();
+
+  return state.appointments
+    .filter((a) => {
+      if (a.status === "cancelled") return false;
+      const startMs = new Date(a.starts_at).getTime();
+      const endMs = new Date(a.ends_at).getTime();
+      return startMs < toMs && endMs > fromMs;
+    })
+    .map(({ starts_at, ends_at }) => ({ starts_at, ends_at }))
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+}
+
+export function createDemoAppointment(input: {
+  orgSlug: string;
+  serviceId: string;
+  startsAtUtc: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone?: string;
+  notes?: string;
+}):
+  | { ok: true; appointment: Appointment; orgName: string; orgTimezone: string }
+  | { ok: false; code: "CONFLICT" | "NOT_FOUND" | "PAST"; message: string } {
+  const state = getDemoState();
+
+  if (state.organization.slug !== input.orgSlug) {
+    return { ok: false, code: "NOT_FOUND", message: "Organização não encontrada." };
+  }
+
+  const service = state.services.find((s) => s.id === input.serviceId && s.active);
+  if (!service) {
+    return {
+      ok: false,
+      code: "NOT_FOUND",
+      message: "Serviço não encontrado ou inativo.",
+    };
+  }
+
+  const startDate = new Date(input.startsAtUtc);
+  if (startDate.getTime() <= Date.now()) {
+    return { ok: false, code: "PAST", message: "Não é possível agendar no passado." };
+  }
+
+  const endDate = addMinutes(
+    startDate,
+    service.duration_minutes + service.buffer_minutes
+  );
+  const startMs = startDate.getTime();
+  const endMs = endDate.getTime();
+
+  // Mirrors PostgreSQL EXCLUDE USING gist (organization_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&)
+  const hasConflict = state.appointments.some((existing) => {
+    if (existing.status === "cancelled") return false;
+    const exStart = new Date(existing.starts_at).getTime();
+    const exEnd = new Date(existing.ends_at).getTime();
+    return startMs < exEnd && endMs > exStart;
+  });
+
+  if (hasConflict) {
+    return {
+      ok: false,
+      code: "CONFLICT",
+      message:
+        "Este horário acabou de ser reservado. Escolha outro horário disponível.",
+    };
+  }
+
+  const appointment: Appointment = {
+    id: crypto.randomUUID(),
+    cancellation_token: crypto.randomUUID(),
+    organization_id: state.organization.id,
+    service_id: service.id,
+    service_name: service.name,
+    service_price_cents: service.price_cents,
+    customer_name: input.customerName.trim(),
+    customer_email: input.customerEmail.trim().toLowerCase(),
+    customer_phone: input.customerPhone?.trim() || null,
+    notes: input.notes?.trim() || null,
+    starts_at: startDate.toISOString(),
+    ends_at: endDate.toISOString(),
+    status: "confirmed",
+    created_at: new Date().toISOString(),
+  };
+
+  state.appointments.push(appointment);
+  return {
+    ok: true,
+    appointment,
+    orgName: state.organization.name,
+    orgTimezone: state.organization.timezone,
+  };
+}
+
+export function updateDemoAppointmentStatus(
+  id: string,
+  status: AppointmentStatus
+): boolean {
+  const state = getDemoState();
+  const target = state.appointments.find((a) => a.id === id);
+  if (!target) return false;
+  target.status = status;
+  return true;
+}
+
+export function getDemoAppointmentByToken(
+  token: string
+): PublicAppointmentView | null {
+  const state = getDemoState();
+  const apt = state.appointments.find((a) => a.cancellation_token === token);
+  if (!apt) return null;
+
+  const service = state.services.find((s) => s.id === apt.service_id);
+  return {
+    id: apt.id,
+    cancellation_token: apt.cancellation_token,
+    customer_name: apt.customer_name,
+    customer_email: apt.customer_email,
+    starts_at: apt.starts_at,
+    ends_at: apt.ends_at,
+    status: apt.status,
+    notes: apt.notes,
+    service_name: service?.name ?? apt.service_name ?? "Serviço",
+    duration_minutes: service?.duration_minutes ?? 30,
+    price_cents: service?.price_cents ?? apt.service_price_cents ?? 0,
+    organization_name: state.organization.name,
+    organization_slug: state.organization.slug,
+    organization_timezone: state.organization.timezone,
+  };
+}
+
+export function cancelDemoAppointmentByToken(token: string): boolean {
+  const state = getDemoState();
+  const apt = state.appointments.find(
+    (a) => a.cancellation_token === token && a.status === "confirmed"
+  );
+  if (!apt) return false;
+  apt.status = "cancelled";
+  return true;
+}

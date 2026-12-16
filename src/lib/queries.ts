@@ -1,0 +1,228 @@
+import { isSupabaseConfigured } from "@/lib/env";
+import { createClient } from "@/lib/supabase/server";
+import {
+  getDemoAppointmentByToken,
+  getDemoBusySlots,
+  getDemoPublicOrganization,
+  getDemoState,
+} from "@/lib/demo-store";
+import type {
+  Appointment,
+  AvailabilityOverride,
+  AvailabilityRule,
+  BusySlot,
+  Organization,
+  PublicAppointmentView,
+  PublicOrganization,
+  Service,
+} from "@/types/database";
+
+export async function getPublicOrganizationBySlug(
+  slug: string
+): Promise<PublicOrganization | null> {
+  if (!isSupabaseConfigured()) {
+    return getDemoPublicOrganization(slug);
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_public_organization", {
+    p_slug: slug,
+  });
+
+  if (error || !data) {
+    return null;
+  }
+
+  const parsed = data as PublicOrganization;
+  return {
+    ...parsed,
+    services: (parsed.services ?? []).map((s) => ({
+      ...s,
+      buffer_minutes: s.buffer_minutes ?? 0,
+    })),
+    availability_overrides: parsed.availability_overrides ?? [],
+  };
+}
+
+export async function getBusySlotsForOrg(
+  slug: string,
+  fromIso: string,
+  toIso: string
+): Promise<BusySlot[]> {
+  if (!isSupabaseConfigured()) {
+    return getDemoBusySlots(slug, fromIso, toIso);
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_busy_slots", {
+    p_org_slug: slug,
+    p_from: fromIso,
+    p_to: toIso,
+  });
+
+  if (error || !data) {
+    return [];
+  }
+
+  return data as BusySlot[];
+}
+
+export async function getPublicAppointmentByToken(
+  token: string
+): Promise<PublicAppointmentView | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(token)) {
+    return null;
+  }
+
+  if (!isSupabaseConfigured()) {
+    return getDemoAppointmentByToken(token);
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_appointment_by_token", {
+    p_token: token,
+  });
+
+  if (error || !data) {
+    return null;
+  }
+
+  return data as PublicAppointmentView;
+}
+
+export interface DashboardData {
+  mode: "supabase" | "demo";
+  userEmail: string;
+  organization: Organization;
+  services: Service[];
+  availabilityRules: AvailabilityRule[];
+  availabilityOverrides: AvailabilityOverride[];
+  appointments: Appointment[];
+}
+
+export async function getDashboardData(): Promise<DashboardData | null> {
+  if (!isSupabaseConfigured()) {
+    const state = getDemoState();
+    return {
+      mode: "demo",
+      userEmail: process.env.NEXT_PUBLIC_DEMO_EMAIL || "demo@agendaflow.dev",
+      organization: state.organization,
+      services: state.services,
+      availabilityRules: state.availabilityRules,
+      availabilityOverrides: [...(state.availabilityOverrides ?? [])].sort((a, b) =>
+        a.override_date.localeCompare(b.override_date)
+      ),
+      appointments: [...state.appointments].sort((a, b) =>
+        a.starts_at.localeCompare(b.starts_at)
+      ),
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return null;
+  }
+
+  const { data: org } = await supabase
+    .from("organizations")
+    .select("*")
+    .eq("owner_id", user.id)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (!org) {
+    return null;
+  }
+
+  const [servicesRes, rulesRes, overridesRes, appointmentsRes] =
+    await Promise.all([
+      supabase
+        .from("services")
+        .select("*")
+        .eq("organization_id", org.id)
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("availability_rules")
+        .select("*")
+        .eq("organization_id", org.id)
+        .order("day_of_week", { ascending: true }),
+      supabase
+        .from("availability_overrides")
+        .select("*")
+        .eq("organization_id", org.id)
+        .order("override_date", { ascending: true }),
+      supabase
+        .from("appointments")
+        .select("*, services(name, price_cents)")
+        .eq("organization_id", org.id)
+        .order("starts_at", { ascending: true }),
+    ]);
+
+  const rawRules = (rulesRes.data ?? []) as AvailabilityRule[];
+  const fullWeekRules: AvailabilityRule[] = Array.from({ length: 7 }, (_, day) => {
+    const existing = rawRules.find((r) => r.day_of_week === day);
+    if (existing) {
+      return {
+        ...existing,
+        start_time: existing.start_time.slice(0, 5),
+        end_time: existing.end_time.slice(0, 5),
+      };
+    }
+    return {
+      day_of_week: day,
+      start_time: "09:00",
+      end_time: "18:00",
+      enabled: day >= 1 && day <= 5,
+    };
+  });
+
+  const overrides: AvailabilityOverride[] = (overridesRes.data ?? []).map((ov) => ({
+    id: ov.id,
+    organization_id: ov.organization_id,
+    override_date: String(ov.override_date).slice(0, 10),
+    is_blocked: Boolean(ov.is_blocked),
+    start_time: ov.start_time ? String(ov.start_time).slice(0, 5) : null,
+    end_time: ov.end_time ? String(ov.end_time).slice(0, 5) : null,
+    reason: ov.reason ?? null,
+  }));
+
+  const appointments: Appointment[] = (appointmentsRes.data ?? []).map((row) => {
+    const typed = row as Appointment & {
+      services?: { name?: string; price_cents?: number } | null;
+    };
+    return {
+      id: typed.id,
+      cancellation_token: typed.cancellation_token,
+      organization_id: typed.organization_id,
+      service_id: typed.service_id,
+      service_name: typed.services?.name ?? "Serviço",
+      service_price_cents: typed.services?.price_cents ?? 0,
+      customer_name: typed.customer_name,
+      customer_email: typed.customer_email,
+      customer_phone: typed.customer_phone,
+      notes: typed.notes,
+      starts_at: typed.starts_at,
+      ends_at: typed.ends_at,
+      status: typed.status,
+      created_at: typed.created_at,
+    };
+  });
+
+  return {
+    mode: "supabase",
+    userEmail: user.email ?? "",
+    organization: org as Organization,
+    services: ((servicesRes.data ?? []) as Service[]).map((s) => ({
+      ...s,
+      buffer_minutes: s.buffer_minutes ?? 0,
+    })),
+    availabilityRules: fullWeekRules,
+    availabilityOverrides: overrides,
+    appointments,
+  };
+}

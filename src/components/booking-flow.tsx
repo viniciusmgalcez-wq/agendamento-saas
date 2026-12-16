@@ -1,0 +1,544 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { addDays, format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { TZDate } from "@date-fns/tz";
+import {
+  Calendar,
+  CalendarPlus,
+  CheckCircle2,
+  Clock,
+  Loader2,
+  AlertCircle,
+  User,
+  ExternalLink,
+} from "lucide-react";
+import { z } from "zod";
+import {
+  createBookingAction,
+  getBusySlotsForDateAction,
+} from "@/app/actions/booking";
+import {
+  calculateAvailableSlots,
+  formatInTimezone,
+  type AvailableSlot,
+} from "@/lib/slots";
+import { cn, formatCurrency } from "@/lib/utils";
+import type { BusySlot, PublicOrganization, PublicService } from "@/types/database";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+
+const customerFormSchema = z.object({
+  customerName: z.string().trim().min(2, "Informe seu nome completo"),
+  customerEmail: z.string().trim().email("Informe um e-mail válido"),
+  customerPhone: z.string().trim().max(30).optional().or(z.literal("")),
+  notes: z.string().trim().max(500).optional().or(z.literal("")),
+});
+
+type CustomerFormValues = z.infer<typeof customerFormSchema>;
+
+interface BookingFlowProps {
+  organization: PublicOrganization;
+  initialDateStr: string;
+  initialBusySlots: BusySlot[];
+  serverNowIso: string;
+}
+
+export function BookingFlow({
+  organization,
+  initialDateStr,
+  initialBusySlots,
+  serverNowIso,
+}: BookingFlowProps) {
+  const [selectedService, setSelectedService] = useState<PublicService | null>(
+    organization.services[0] ?? null
+  );
+  const [selectedDateStr, setSelectedDateStr] = useState<string>(initialDateStr);
+  const [busySlots, setBusySlots] = useState<BusySlot[]>(initialBusySlots);
+  const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null);
+  const [loadingSlots, startSlotsTransition] = useTransition();
+  const [submitting, startSubmitTransition] = useTransition();
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [confirmedBooking, setConfirmedBooking] = useState<{
+    id: string;
+    cancellationToken: string;
+    serviceName: string;
+    startsAtUtc: string;
+    customerName: string;
+    customerEmail: string;
+  } | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<CustomerFormValues>({
+    resolver: zodResolver(customerFormSchema),
+    defaultValues: {
+      customerName: "",
+      customerEmail: "",
+      customerPhone: "",
+      notes: "",
+    },
+  });
+
+  const enabledDays = useMemo(
+    () =>
+      new Set(
+        organization.availability_rules
+          .filter((r) => r.enabled)
+          .map((r) => r.day_of_week)
+      ),
+    [organization.availability_rules]
+  );
+
+  const overridesByDate = useMemo(() => {
+    const map = new Map(
+      (organization.availability_overrides ?? []).map((ov) => [
+        ov.override_date,
+        ov,
+      ])
+    );
+    return map;
+  }, [organization.availability_overrides]);
+
+  const dateOptions = useMemo(() => {
+    const baseInTz = new TZDate(new Date(serverNowIso).getTime(), organization.timezone);
+    return Array.from({ length: 14 }, (_, idx) => {
+      const d = addDays(baseInTz, idx);
+      const dateStr = format(d, "yyyy-MM-dd");
+      const override = overridesByDate.get(dateStr);
+      const isEnabled = override
+        ? !override.is_blocked
+        : enabledDays.has(d.getDay());
+      return {
+        dateStr,
+        weekdayShort: format(d, "EEE", { locale: ptBR }),
+        dayNum: format(d, "dd"),
+        monthShort: format(d, "MMM", { locale: ptBR }),
+        enabled: isEnabled,
+        overrideReason: override?.reason ?? null,
+      };
+    });
+  }, [serverNowIso, organization.timezone, enabledDays, overridesByDate]);
+
+  const availableSlots = useMemo(() => {
+    if (!selectedService) return [];
+    return calculateAvailableSlots({
+      dateStr: selectedDateStr,
+      timezone: organization.timezone,
+      durationMinutes: selectedService.duration_minutes,
+      bufferMinutes: selectedService.buffer_minutes ?? 0,
+      availabilityRules: organization.availability_rules,
+      availabilityOverrides: organization.availability_overrides ?? [],
+      busySlots,
+      now: new Date(serverNowIso),
+    });
+  }, [selectedService, selectedDateStr, organization, busySlots, serverNowIso]);
+
+  const handleDateChange = (newDateStr: string) => {
+    setSelectedDateStr(newDateStr);
+    setSelectedSlot(null);
+    setErrorMessage(null);
+
+    startSlotsTransition(async () => {
+      const slots = await getBusySlotsForDateAction(
+        organization.slug,
+        newDateStr,
+        organization.timezone
+      );
+      setBusySlots(slots);
+    });
+  };
+
+  const handleServiceSelect = (service: PublicService) => {
+    setSelectedService(service);
+    setSelectedSlot(null);
+    setErrorMessage(null);
+  };
+
+  const onSubmit = (values: CustomerFormValues) => {
+    if (!selectedService || !selectedSlot) {
+      setErrorMessage("Selecione um serviço e um horário disponível.");
+      return;
+    }
+
+    setErrorMessage(null);
+    startSubmitTransition(async () => {
+      const res = await createBookingAction({
+        orgSlug: organization.slug,
+        serviceId: selectedService.id,
+        startsAtUtc: selectedSlot.startsAtUtc,
+        customerName: values.customerName,
+        customerEmail: values.customerEmail,
+        customerPhone: values.customerPhone,
+        notes: values.notes,
+      });
+
+      if (!res.ok || !res.booking) {
+        setErrorMessage(res.error ?? "Erro ao confirmar agendamento.");
+        if (res.conflict) {
+          // Refresh busy slots so the newly taken slot disappears
+          const freshBusy = await getBusySlotsForDateAction(
+            organization.slug,
+            selectedDateStr,
+            organization.timezone
+          );
+          setBusySlots(freshBusy);
+          setSelectedSlot(null);
+        }
+        return;
+      }
+
+      setConfirmedBooking({
+        id: res.booking.id,
+        cancellationToken: res.booking.cancellationToken,
+        serviceName: res.booking.serviceName,
+        startsAtUtc: res.booking.startsAtUtc,
+        customerName: values.customerName,
+        customerEmail: values.customerEmail,
+      });
+      reset();
+    });
+  };
+
+  if (confirmedBooking) {
+    return (
+      <Card className="mx-auto max-w-xl border-emerald-200" data-testid="booking-confirmation">
+        <CardHeader className="text-center">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <CheckCircle2 className="h-7 w-7" />
+          </div>
+          <CardTitle className="text-2xl text-slate-950">
+            Agendamento confirmado!
+          </CardTitle>
+          <CardDescription>
+            Enviamos os detalhes para{" "}
+            <span className="font-medium text-slate-900">
+              {confirmedBooking.customerEmail}
+            </span>
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm space-y-2">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Profissional / Local</span>
+              <span className="font-medium text-slate-900">{organization.name}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Serviço</span>
+              <span className="font-medium text-slate-900">
+                {confirmedBooking.serviceName}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Data e horário</span>
+              <span className="font-medium text-emerald-700">
+                {formatInTimezone(confirmedBooking.startsAtUtc, organization.timezone)}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Cliente</span>
+              <span className="font-medium text-slate-900">
+                {confirmedBooking.customerName}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2.5 sm:flex-row">
+            <a
+              href={`/api/appointments/${confirmedBooking.cancellationToken}/ics`}
+              className="flex-1"
+            >
+              <Button variant="primary" className="w-full">
+                <CalendarPlus className="h-4 w-4" />
+                Baixar convite (.ics)
+              </Button>
+            </a>
+            <Link
+              href={`/agendamento/${confirmedBooking.cancellationToken}`}
+              className="flex-1"
+            >
+              <Button variant="outline" className="w-full" data-testid="manage-booking-link">
+                Gerenciar / Cancelar
+                <ExternalLink className="h-3.5 w-3.5" />
+              </Button>
+            </Link>
+          </div>
+
+          <Button
+            variant="ghost"
+            className="w-full"
+            onClick={() => {
+              setConfirmedBooking(null);
+              setSelectedSlot(null);
+              handleDateChange(selectedDateStr);
+            }}
+          >
+            Fazer outro agendamento
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-12">
+      {/* Left column: Services + Date + Slots */}
+      <div className="space-y-6 lg:col-span-7">
+        {/* Step 1: Service */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Badge variant="default">1</Badge>
+              Escolha o serviço
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            {organization.services.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                Nenhum serviço ativo disponível no momento.
+              </p>
+            ) : (
+              organization.services.map((service) => {
+                const isSelected = selectedService?.id === service.id;
+                return (
+                  <button
+                    key={service.id}
+                    type="button"
+                    onClick={() => handleServiceSelect(service)}
+                    data-testid={`service-option-${service.id}`}
+                    className={cn(
+                      "flex w-full items-start justify-between rounded-xl border p-4 text-left transition-all cursor-pointer",
+                      isSelected
+                        ? "border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600"
+                        : "border-slate-200 bg-white hover:border-slate-300"
+                    )}
+                  >
+                    <div className="pr-4">
+                      <p className="font-semibold text-slate-900">{service.name}</p>
+                      {service.description && (
+                        <p className="mt-1 text-xs text-slate-500">
+                          {service.description}
+                        </p>
+                      )}
+                      <div className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+                        <Clock className="h-3.5 w-3.5 text-emerald-600" />
+                        <span>{service.duration_minutes} min</span>
+                      </div>
+                    </div>
+                    <span className="shrink-0 font-semibold text-slate-900">
+                      {service.price_cents === 0
+                        ? "Gratuito"
+                        : formatCurrency(service.price_cents)}
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Step 2: Date & Time Slots */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Badge variant="default">2</Badge>
+              Escolha a data e o horário
+            </CardTitle>
+            <CardDescription className="flex items-center gap-1.5">
+              <Calendar className="h-3.5 w-3.5" />
+              Horários exibidos no fuso {organization.timezone}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <div className="flex gap-2 overflow-x-auto pb-2">
+              {dateOptions.map((opt) => {
+                const isSelected = selectedDateStr === opt.dateStr;
+                return (
+                  <button
+                    key={opt.dateStr}
+                    type="button"
+                    disabled={!opt.enabled}
+                    onClick={() => handleDateChange(opt.dateStr)}
+                    data-testid={`date-option-${opt.dateStr}`}
+                    className={cn(
+                      "flex min-w-[68px] flex-col items-center rounded-xl border px-3 py-2.5 text-center transition-all cursor-pointer",
+                      !opt.enabled &&
+                        "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300",
+                      opt.enabled &&
+                        !isSelected &&
+                        "border-slate-200 bg-white text-slate-700 hover:border-emerald-400",
+                      isSelected &&
+                        "border-emerald-600 bg-emerald-600 text-white shadow-xs"
+                    )}
+                  >
+                    <span className="text-[11px] uppercase">{opt.weekdayShort}</span>
+                    <span className="text-lg font-bold leading-tight">
+                      {opt.dayNum}
+                    </span>
+                    <span className="text-[11px] capitalize">{opt.monthShort}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div>
+              {loadingSlots ? (
+                <div className="flex items-center justify-center py-8 text-sm text-slate-500">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Consultando horários livres...
+                </div>
+              ) : availableSlots.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-slate-200 py-8 text-center text-sm text-slate-500">
+                  Nenhum horário disponível para esta data. Tente outro dia.
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                  {availableSlots.map((slot) => {
+                    const isSelected =
+                      selectedSlot?.startsAtUtc === slot.startsAtUtc;
+                    return (
+                      <button
+                        key={slot.startsAtUtc}
+                        type="button"
+                        onClick={() => {
+                          setSelectedSlot(slot);
+                          setErrorMessage(null);
+                        }}
+                        data-testid={`slot-option-${slot.label}`}
+                        className={cn(
+                          "rounded-lg border px-3 py-2 text-sm font-medium transition-all cursor-pointer",
+                          isSelected
+                            ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
+                            : "border-slate-200 bg-white text-slate-800 hover:border-emerald-500 hover:bg-emerald-50"
+                        )}
+                      >
+                        {slot.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Right column: Step 3 Customer Details & Summary */}
+      <div className="lg:col-span-5">
+        <Card className="sticky top-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Badge variant="default">3</Badge>
+              Seus dados
+            </CardTitle>
+            <CardDescription>
+              Preencha para confirmar sua reserva imediatamente.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {selectedService && (
+              <div className="mb-5 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm">
+                <p className="font-semibold text-slate-900">{selectedService.name}</p>
+                <p className="mt-1 text-xs text-slate-600">
+                  {selectedSlot
+                    ? `${formatInTimezone(selectedSlot.startsAtUtc, organization.timezone)} (${selectedService.duration_minutes} min)`
+                    : "Selecione um horário à esquerda"}
+                </p>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="customerName">Nome completo *</Label>
+                <Input
+                  id="customerName"
+                  placeholder="Ex.: Maria Oliveira"
+                  {...register("customerName")}
+                />
+                {errors.customerName && (
+                  <p className="text-xs text-red-600">
+                    {errors.customerName.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="customerEmail">E-mail *</Label>
+                <Input
+                  id="customerEmail"
+                  type="email"
+                  placeholder="maria@exemplo.com"
+                  {...register("customerEmail")}
+                />
+                {errors.customerEmail && (
+                  <p className="text-xs text-red-600">
+                    {errors.customerEmail.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="customerPhone">WhatsApp / Telefone</Label>
+                <Input
+                  id="customerPhone"
+                  placeholder="(11) 99999-0000"
+                  {...register("customerPhone")}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="notes">Observações (opcional)</Label>
+                <textarea
+                  id="notes"
+                  rows={3}
+                  placeholder="Alguma informação importante para o atendimento?"
+                  className="flex w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  {...register("notes")}
+                />
+              </div>
+
+              {errorMessage && (
+                <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{errorMessage}</span>
+                </div>
+              )}
+
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                className="w-full"
+                disabled={!selectedService || !selectedSlot || submitting}
+                data-testid="confirm-booking-button"
+              >
+                {submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <User className="h-4 w-4" />
+                )}
+                Confirmar Agendamento
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

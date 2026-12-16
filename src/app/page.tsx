@@ -1,68 +1,134 @@
-import Image from "next/image";
+import Link from "next/link";
+import {
+  CalendarCheck,
+  ShieldCheck,
+  Lock,
+  Clock,
+  ArrowRight,
+  Sparkles,
+  ExternalLink,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 
-export default function Home() {
+export default function HomePage() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+    <div className="min-h-screen bg-gradient-to-b from-white via-slate-50 to-slate-100">
+      <header className="border-b border-slate-200/80 bg-white/80 backdrop-blur-sm sticky top-0 z-20">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+          <Link href="/" className="flex items-center gap-2.5 font-semibold text-slate-900">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-xs">
+              <CalendarCheck className="h-5 w-5" />
+            </span>
+            <span className="text-lg tracking-tight">AgendaFlow</span>
+          </Link>
+
+          <nav className="flex items-center gap-3">
+            <Link href="/agendar/clinica-aurora">
+              <Button variant="ghost" size="sm">
+                Página Pública Demo
+                <ExternalLink className="h-3.5 w-3.5" />
+              </Button>
+            </Link>
+            <Link href="/login">
+              <Button variant="primary" size="sm">
+                Acessar Painel
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
+          </nav>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-6 py-16 sm:py-24">
+        <section className="mx-auto max-w-3xl text-center">
+          <Badge variant="success" className="mb-5 px-3 py-1">
+            <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+            Next.js App Router · Supabase RLS · PostgreSQL GiST
+          </Badge>
+
+          <h1 className="text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">
+            Agendamento online multi-tenant com{" "}
+            <span className="text-emerald-600">zero double-booking</span>
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+
+          <p className="mt-5 text-lg leading-relaxed text-slate-600">
+            Cada profissional gerencia seus serviços, disponibilidade e agenda em um
+            ambiente isolado por RLS, enquanto clientes reservam horários pela página
+            pública SSR <code className="rounded bg-slate-200/70 px-1.5 py-0.5 text-sm">/agendar/[slug]</code>{" "}
+            sem expor nenhum dado sensível.
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
+            <Link href="/agendar/clinica-aurora">
+              <Button variant="primary" size="lg">
+                Testar Agendamento Público
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
+            <Link href="/login">
+              <Button variant="outline" size="lg">
+                Entrar no Painel (Demo 1-clique)
+              </Button>
+            </Link>
+          </div>
+        </section>
+
+        <section className="mt-20 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <Card>
+            <CardHeader>
+              <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+              <CardTitle className="text-base">Multi-tenant com RLS</CardTitle>
+            </CardHeader>
+            <CardContent className="text-sm text-slate-600">
+              Isolamento direto no PostgreSQL: cada <code className="text-xs">owner_id</code>{" "}
+              acessa apenas serviços, horários e agendamentos da própria organização.
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                <Lock className="h-5 w-5" />
+              </div>
+              <CardTitle className="text-base">RPC Zero-PII</CardTitle>
+            </CardHeader>
+            <CardContent className="text-sm text-slate-600">
+              Visitantes anônimos nunca fazem SELECT em <code className="text-xs">appointments</code>.
+              A função <code className="text-xs">get_busy_slots</code> retorna apenas intervalos ocupados.
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                <CalendarCheck className="h-5 w-5" />
+              </div>
+              <CardTitle className="text-base">EXCLUDE USING gist</CardTitle>
+            </CardHeader>
+            <CardContent className="text-sm text-slate-600">
+              Prevenção atômica de sobreposição no banco com{" "}
+              <code className="text-xs">tstzrange(starts_at, ends_at)</code> — imune a
+              race conditions simultâneas.
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                <Clock className="h-5 w-5" />
+              </div>
+              <CardTitle className="text-base">UTC + Fuso Horário</CardTitle>
+            </CardHeader>
+            <CardContent className="text-sm text-slate-600">
+              Todos os agendamentos são persistidos em UTC e convertidos para o fuso
+              horário da organização com <code className="text-xs">date-fns</code> e testes unitários.
+            </CardContent>
+          </Card>
+        </section>
       </main>
     </div>
   );

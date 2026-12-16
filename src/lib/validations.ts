@@ -1,0 +1,142 @@
+import { z } from "zod";
+
+export const createBookingSchema = z.object({
+  orgSlug: z.string().min(2).max(100),
+  serviceId: z
+    .string()
+    .regex(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+      "Serviço inválido"
+    ),
+  startsAtUtc: z.string().datetime({ message: "Horário inválido" }),
+  customerName: z
+    .string()
+    .trim()
+    .min(2, "Informe seu nome completo")
+    .max(120, "Nome muito longo"),
+  customerEmail: z
+    .string()
+    .trim()
+    .email("Informe um e-mail válido")
+    .max(160),
+  customerPhone: z
+    .string()
+    .trim()
+    .max(30, "Telefone muito longo")
+    .optional()
+    .or(z.literal("")),
+  notes: z
+    .string()
+    .trim()
+    .max(500, "Observação deve ter no máximo 500 caracteres")
+    .optional()
+    .or(z.literal("")),
+});
+
+export type CreateBookingInput = z.infer<typeof createBookingSchema>;
+
+export const serviceSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Nome do serviço deve ter ao menos 2 caracteres")
+    .max(100),
+  description: z.string().trim().max(300).optional().or(z.literal("")),
+  durationMinutes: z.coerce
+    .number()
+    .int()
+    .min(10, "Duração mínima de 10 minutos")
+    .max(480, "Duração máxima de 480 minutos"),
+  bufferMinutes: z.coerce
+    .number()
+    .int()
+    .min(0, "Buffer não pode ser negativo")
+    .max(120, "Buffer máximo de 120 minutos")
+    .default(0),
+  priceCents: z.coerce
+    .number()
+    .int()
+    .min(0, "Preço não pode ser negativo"),
+});
+
+export type ServiceInput = z.infer<typeof serviceSchema>;
+
+export const availabilityRuleSchema = z
+  .object({
+    day_of_week: z.number().int().min(0).max(6),
+    start_time: z.string().regex(/^\d{2}:\d{2}$/, "Formato HH:mm"),
+    end_time: z.string().regex(/^\d{2}:\d{2}$/, "Formato HH:mm"),
+    enabled: z.boolean(),
+  })
+  .refine((data) => !data.enabled || data.end_time > data.start_time, {
+    message: "Horário de término deve ser maior que o de início",
+    path: ["end_time"],
+  });
+
+export const updateAvailabilitySchema = z.object({
+  rules: z.array(availabilityRuleSchema).length(7),
+});
+
+export const availabilityOverrideSchema = z
+  .object({
+    overrideDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida (YYYY-MM-DD)"),
+    isBlocked: z.boolean(),
+    startTime: z.string().regex(/^\d{2}:\d{2}$/).optional().or(z.literal("")),
+    endTime: z.string().regex(/^\d{2}:\d{2}$/).optional().or(z.literal("")),
+    reason: z.string().trim().max(140).optional().or(z.literal("")),
+  })
+  .refine(
+    (data) =>
+      data.isBlocked ||
+      (Boolean(data.startTime) &&
+        Boolean(data.endTime) &&
+        data.endTime! > data.startTime!),
+    {
+      message: "Para horário especial, informe início e término válidos.",
+      path: ["endTime"],
+    }
+  );
+
+export type AvailabilityOverrideInput = z.infer<typeof availabilityOverrideSchema>;
+
+export const organizationSettingsSchema = z.object({
+  name: z.string().trim().min(2, "Nome muito curto").max(100),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(
+      /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+      "Slug deve conter apenas letras minúsculas, números e hífens"
+    ),
+  description: z.string().trim().max(300).optional().or(z.literal("")),
+  timezone: z.string().min(2).max(64),
+});
+
+export const loginSchema = z.object({
+  email: z.string().trim().email("E-mail inválido"),
+  password: z.string().min(6, "Senha deve ter ao menos 6 caracteres"),
+});
+
+export type LoginInput = z.infer<typeof loginSchema>;
+
+export const signupSchema = z.object({
+  organizationName: z
+    .string()
+    .trim()
+    .min(2, "Nome do negócio deve ter ao menos 2 caracteres")
+    .max(100),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(
+      /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+      "Slug deve conter apenas letras minúsculas, números e hífens"
+    ),
+  timezone: z.string().min(2).max(64),
+  email: z.string().trim().email("E-mail inválido"),
+  password: z.string().min(6, "Senha deve ter ao menos 6 caracteres"),
+});
+
+export type SignupInput = z.infer<typeof signupSchema>;
