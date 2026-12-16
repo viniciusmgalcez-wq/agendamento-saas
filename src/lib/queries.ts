@@ -16,6 +16,7 @@ import type {
   OrganizationWebhook,
   PublicAppointmentView,
   PublicOrganization,
+  SecurityAuditLog,
   Service,
   StaffMember,
   WaitlistEntry,
@@ -112,6 +113,7 @@ export interface DashboardData {
   waitlistEntries: WaitlistEntry[];
   webhooks: OrganizationWebhook[];
   webhookDeliveries: WebhookDelivery[];
+  securityAuditLogs: SecurityAuditLog[];
 }
 
 export async function getDashboardData(): Promise<DashboardData | null> {
@@ -136,6 +138,7 @@ export async function getDashboardData(): Promise<DashboardData | null> {
       ),
       webhooks: [...(state.webhooks ?? [])],
       webhookDeliveries: [...(state.webhookDeliveries ?? [])].slice(0, 20),
+      securityAuditLogs: [...(state.securityAuditLogs ?? [])].slice(0, 25),
     };
   }
 
@@ -170,6 +173,7 @@ export async function getDashboardData(): Promise<DashboardData | null> {
     waitlistRes,
     webhooksRes,
     deliveriesRes,
+    securityLogsRes,
   ] = await Promise.all([
     supabase
       .from("staff_members")
@@ -219,6 +223,12 @@ export async function getDashboardData(): Promise<DashboardData | null> {
       .eq("organization_id", org.id)
       .order("delivered_at", { ascending: false })
       .limit(20),
+    supabase
+      .from("security_audit_logs")
+      .select("*")
+      .eq("organization_id", org.id)
+      .order("created_at", { ascending: false })
+      .limit(25),
   ]);
 
   const rawRules = (rulesRes.data ?? []) as AvailabilityRule[];
@@ -307,5 +317,6 @@ export async function getDashboardData(): Promise<DashboardData | null> {
     }),
     webhooks: (webhooksRes.data ?? []) as OrganizationWebhook[],
     webhookDeliveries: (deliveriesRes.data ?? []) as WebhookDelivery[],
+    securityAuditLogs: (securityLogsRes.data ?? []) as SecurityAuditLog[],
   };
 }

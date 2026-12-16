@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Sparkles, LogIn } from "lucide-react";
 import { loginSchema, type LoginInput } from "@/lib/validations";
 import { signInAction, signInDemoAction } from "@/app/actions/auth";
+import { GoogleAuthButton } from "@/components/google-auth-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -66,6 +67,8 @@ export function LoginForm({ demoMode }: { demoMode: boolean }) {
         )}
         Entrar como Demo (1 clique)
       </Button>
+
+      <GoogleAuthButton label="Continuar com Google (SSO / OAuth 2.0)" />
 
       {demoMode && (
         <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { escapeHtml, isSafeWebhookUrl } from "@/lib/security";
+import {
+  escapeHtml,
+  hashIdentifier,
+  isSafeWebhookUrl,
+  sanitizeRedirectPath,
+} from "@/lib/security";
 
 describe("SSRF webhook URL guard", () => {
   it("allows valid public HTTPS webhook URLs", () => {
@@ -39,5 +44,26 @@ describe("escapeHtml (XSS prevention)", () => {
       "&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;"
     );
     expect(escapeHtml("A & B 'test'")).toBe("A &amp; B &#39;test&#39;");
+  });
+});
+
+describe("ISO 27001 auth security helpers", () => {
+  it("prevents Open Redirect attacks", () => {
+    expect(sanitizeRedirectPath("/dashboard")).toBe("/dashboard");
+    expect(sanitizeRedirectPath("/agendar/clinica-aurora")).toBe(
+      "/agendar/clinica-aurora"
+    );
+    expect(sanitizeRedirectPath("https://evil.com")).toBe("/dashboard");
+    expect(sanitizeRedirectPath("//evil.com/phish")).toBe("/dashboard");
+    expect(sanitizeRedirectPath("/\\evil.com")).toBe("/dashboard");
+    expect(sanitizeRedirectPath(null)).toBe("/dashboard");
+  });
+
+  it("hashes IP addresses deterministically into 16-char SHA-256 prefix", async () => {
+    const h1 = await hashIdentifier("203.0.113.42");
+    const h2 = await hashIdentifier("203.0.113.42");
+    expect(h1).toBe(h2);
+    expect(h1).toMatch(/^[a-f0-9]{16}$/);
+    expect(h1).not.toContain("203.0.113.42");
   });
 });

@@ -200,3 +200,25 @@ export interface WebhookDelivery {
   success: boolean;
   delivered_at: string;
 }
+
+export type SecurityAuditCategory =
+  | "auth"
+  | "access_control"
+  | "data_privacy"
+  | "webhook"
+  | "configuration";
+
+export type SecurityAuditSeverity = "info" | "warning" | "critical";
+
+export interface SecurityAuditLog {
+  id: string;
+  organization_id: string | null;
+  user_id: string | null;
+  event_category: SecurityAuditCategory;
+  action: string;
+  severity: SecurityAuditSeverity;
+  ip_hash: string | null;
+  user_agent: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}

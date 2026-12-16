@@ -11,6 +11,7 @@ import type {
   OrganizationWebhook,
   PublicAppointmentView,
   PublicOrganization,
+  SecurityAuditLog,
   Service,
   StaffMember,
   WaitlistEntry,
@@ -29,6 +30,7 @@ interface DemoState {
   waitlistEntries: WaitlistEntry[];
   webhooks: OrganizationWebhook[];
   webhookDeliveries: WebhookDelivery[];
+  securityAuditLogs: SecurityAuditLog[];
 }
 
 const DEMO_ORG_ID = "22222222-2222-4222-8222-222222222222";
@@ -247,21 +249,35 @@ function createInitialDemoState(): DemoState {
     ],
     webhooks: [],
     webhookDeliveries: [],
+    securityAuditLogs: [
+      {
+        id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+        organization_id: DEMO_ORG_ID,
+        user_id: DEMO_OWNER_ID,
+        event_category: "auth",
+        action: "login_google_success",
+        severity: "info",
+        ip_hash: "8f434346648f6b96",
+        user_agent: "Mozilla/5.0",
+        metadata: { provider: "google" },
+        created_at: nowIso,
+      },
+    ],
   };
 }
 
 const globalForDemo = globalThis as unknown as {
-  __agendaFlowDemoV7?: DemoState;
+  __agendaFlowDemoV8?: DemoState;
 };
 
 export function getDemoState(): DemoState {
   if (
-    !globalForDemo.__agendaFlowDemoV7 ||
-    !Array.isArray(globalForDemo.__agendaFlowDemoV7.staffMembers)
+    !globalForDemo.__agendaFlowDemoV8 ||
+    !Array.isArray(globalForDemo.__agendaFlowDemoV8.securityAuditLogs)
   ) {
-    globalForDemo.__agendaFlowDemoV7 = createInitialDemoState();
+    globalForDemo.__agendaFlowDemoV8 = createInitialDemoState();
   }
-  return globalForDemo.__agendaFlowDemoV7;
+  return globalForDemo.__agendaFlowDemoV8;
 }
 
 export function getDemoPublicOrganization(slug: string): PublicOrganization | null {

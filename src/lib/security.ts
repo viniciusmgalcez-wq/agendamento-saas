@@ -106,3 +106,38 @@ export function escapeHtml(input: string): string {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 }
+
+/**
+ * Prevents Open Redirect vulnerabilities (OWASP A01 / ISO 27001 A.8.28).
+ * Only allows safe relative paths starting with a single '/'.
+ */
+export function sanitizeRedirectPath(
+  nextPath: string | null | undefined,
+  fallback = "/dashboard"
+): string {
+  if (!nextPath) return fallback;
+  const trimmed = nextPath.trim();
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("/\\") ||
+    trimmed.includes("\r") ||
+    trimmed.includes("\n")
+  ) {
+    return fallback;
+  }
+  return trimmed;
+}
+
+/**
+ * Hashes an IP address using SHA-256 (privacy-preserving audit trail for
+ * ISO 27001 A.8.15 + LGPD data minimization).
+ */
+export async function hashIdentifier(value: string): Promise<string> {
+  const data = new TextEncoder().encode(value.trim());
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, 16);
+}

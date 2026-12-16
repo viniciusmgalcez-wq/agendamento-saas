@@ -2,9 +2,10 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { isSupabaseConfigured } from "@/lib/env";
+import { getAppUrl, isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { DEMO_SESSION_COOKIE } from "@/lib/supabase/middleware";
+import { logSecurityEvent } from "@/lib/security-audit";
 import {
   loginSchema,
   signupSchema,
@@ -14,6 +15,48 @@ import {
 
 export interface AuthActionResult {
   error?: string;
+  url?: string;
+}
+
+export async function signInWithGoogleAction(): Promise<AuthActionResult> {
+  if (!isSupabaseConfigured()) {
+    const cookieStore = await cookies();
+    cookieStore.set(DEMO_SESSION_COOKIE, "active", {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+    });
+    await logSecurityEvent({
+      category: "auth",
+      action: "login_google_demo",
+      severity: "info",
+    });
+    redirect("/dashboard");
+  }
+
+  const supabase = await createClient();
+  const redirectTo = `${getAppUrl()}/auth/callback?next=/dashboard`;
+
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo,
+      queryParams: {
+        access_type: "offline",
+        prompt: "consent",
+      },
+    },
+  });
+
+  if (error || !data.url) {
+    return {
+      error:
+        "Google OAuth ainda não foi habilitado no projeto Supabase (Authentication → Providers → Google).",
+    };
+  }
+
+  return { url: data.url };
 }
 
 export async function signInAction(input: LoginInput): Promise<AuthActionResult> {
@@ -34,14 +77,27 @@ export async function signInAction(input: LoginInput): Promise<AuthActionResult>
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data: authData, error } = await supabase.auth.signInWithPassword({
     email: parsed.data.email,
     password: parsed.data.password,
   });
 
   if (error) {
+    await logSecurityEvent({
+      category: "auth",
+      action: "login_password_failed",
+      severity: "warning",
+      metadata: { reason: "invalid_credentials" },
+    });
     return { error: "E-mail ou senha inválidos." };
   }
+
+  await logSecurityEvent({
+    userId: authData.user?.id,
+    category: "auth",
+    action: "login_password_success",
+    severity: "info",
+  });
 
   redirect("/dashboard");
 }
@@ -165,6 +221,17 @@ export async function signOutAction(): Promise<void> {
   }
 
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (user) {
+    await logSecurityEvent({
+      userId: user.id,
+      category: "auth",
+      action: "logout",
+      severity: "info",
+    });
+  }
   await supabase.auth.signOut();
   redirect("/login");
 }

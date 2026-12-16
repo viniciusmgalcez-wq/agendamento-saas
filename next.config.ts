@@ -32,7 +32,7 @@ const cspDefault = [
   "connect-src 'self' https://*.supabase.co https://api.stripe.com",
   "object-src 'none'",
   "base-uri 'self'",
-  "form-action 'self' https://checkout.stripe.com",
+  "form-action 'self' https://checkout.stripe.com https://accounts.google.com https://*.supabase.co",
   "frame-ancestors 'none'",
 ].join("; ");
 

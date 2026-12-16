@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, UserPlus } from "lucide-react";
 import { signupSchema, type SignupInput } from "@/lib/validations";
 import { signUpAction } from "@/app/actions/auth";
+import { GoogleAuthButton } from "@/components/google-auth-button";
 import { TIMEZONES, slugify } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,7 +44,21 @@ export function SignupForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+    <div className="space-y-5">
+      <GoogleAuthButton label="Criar conta com Google" />
+
+      <div className="relative">
+        <div className="absolute inset-0 flex items-center">
+          <span className="w-full border-t border-slate-200 dark:border-slate-800" />
+        </div>
+        <div className="relative flex justify-center text-xs uppercase">
+          <span className="bg-white px-2 text-slate-400 dark:bg-slate-900 dark:text-slate-500">
+            ou cadastre com e-mail
+          </span>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
       <div className="space-y-1.5">
         <Label htmlFor="organizationName">Nome do negócio / profissional *</Label>
         <Input
@@ -131,5 +146,6 @@ export function SignupForm() {
         </Link>
       </p>
     </form>
+    </div>
   );
 }
