@@ -147,6 +147,9 @@ export interface Appointment {
   status: AppointmentStatus;
   payment_expires_at?: string | null;
   customer_confirmed_at?: string | null;
+  stripe_payment_intent_id?: string | null;
+  refunded_at?: string | null;
+  confirmation_email_sent_at?: string | null;
   created_at: string;
 }
 
