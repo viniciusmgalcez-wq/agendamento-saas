@@ -72,6 +72,7 @@ function createInitialDemoState(): DemoState {
       plan: "pro",
       theme_config: {
         accentColor: "emerald",
+        fontFamily: "inter",
         logoUrl: "",
         coverBannerText: "",
         defaultTheme: "system",

@@ -3,7 +3,280 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-brand, var(--font-inter)), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* ==========================================================================
+   AgendaFlow Design System — Semantic Tokens (WCAG 2.1 AA/AAA Verified)
+   ========================================================================== */
+
+:root,
+[data-theme="light"] {
+  /* Surfaces */
+  --surface-canvas: #f8fafc;
+  --surface-card: #ffffff;
+  --surface-elevated: #f1f5f9;
+  --surface-input: #ffffff;
+
+  /* Borders */
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  /* Typography — WCAG AAA (>= 7:1 primary, secondary, muted) */
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  --text-placeholder: #64748b;
+
+  /* Default Brand Palette (Emerald - Light, 5.48:1) */
+  --brand-primary: #047857;
+  --brand-hover: #065f46;
+  --brand-on-primary: #ffffff;
+  --brand-soft-bg: #ecfdf5;
+  --brand-soft-text: #065f46;
+  --brand-border: #a7f3d0;
+}
+
+html.dark,
+.dark,
+[data-theme="dark"] {
+  /* Surfaces */
+  --surface-canvas: #090d16;
+  --surface-card: #111827;
+  --surface-elevated: #1e293b;
+  --surface-input: #0b1220;
+
+  /* Borders */
+  --border-subtle: #1f2937;
+  --border-strong: #334155;
+
+  /* Typography — WCAG AAA in dark mode (>= 11.9:1 muted, >= 16.9:1 primary) */
+  --text-primary: #f8fafc;
+  --text-secondary: #e2e8f0;
+  --text-muted: #cbd5e1;
+  --text-placeholder: #94a3b8;
+
+  /* Default Brand Palette (Emerald - Dark, 7.88:1) */
+  --brand-primary: #34d399;
+  --brand-hover: #6ee7b7;
+  --brand-on-primary: #022c22;
+  --brand-soft-bg: #064e3b;
+  --brand-soft-text: #a7f3d0;
+  --brand-border: rgba(52, 211, 153, 0.4);
+}
+
+/* ==========================================================================
+   Per-Tenant Brand Palettes (Light + Dark Overrides — WCAG AA/AAA Verified)
+   ========================================================================== */
+
+[data-brand="emerald"] {
+  --brand-primary: #047857;
+  --brand-hover: #065f46;
+  --brand-on-primary: #ffffff;
+  --brand-soft-bg: #ecfdf5;
+  --brand-soft-text: #065f46;
+  --brand-border: #a7f3d0;
+}
+.dark [data-brand="emerald"],
+[data-brand="emerald"].dark,
+[data-brand="emerald"][data-theme="dark"] {
+  --brand-primary: #34d399;
+  --brand-hover: #6ee7b7;
+  --brand-on-primary: #022c22;
+  --brand-soft-bg: #064e3b;
+  --brand-soft-text: #a7f3d0;
+  --brand-border: rgba(52, 211, 153, 0.4);
+}
+[data-brand="emerald"][data-theme="light"] {
+  --brand-primary: #047857;
+  --brand-hover: #065f46;
+  --brand-on-primary: #ffffff;
+  --brand-soft-bg: #ecfdf5;
+  --brand-soft-text: #065f46;
+  --brand-border: #a7f3d0;
+}
+
+[data-brand="blue"] {
+  --brand-primary: #2563eb;
+  --brand-hover: #1d4ed8;
+  --brand-on-primary: #ffffff;
+  --brand-soft-bg: #eff6ff;
+  --brand-soft-text: #1e40af;
+  --brand-border: #bfdbfe;
+}
+.dark [data-brand="blue"],
+[data-brand="blue"].dark,
+[data-brand="blue"][data-theme="dark"] {
+  --brand-primary: #60a5fa;
+  --brand-hover: #93c5fd;
+  --brand-on-primary: #06132b;
+  --brand-soft-bg: #1e3a8a;
+  --brand-soft-text: #bfdbfe;
+  --brand-border: rgba(96, 165, 250, 0.45);
+}
+[data-brand="blue"][data-theme="light"] {
+  --brand-primary: #2563eb;
+  --brand-hover: #1d4ed8;
+  --brand-on-primary: #ffffff;
+  --brand-soft-bg: #eff6ff;
+  --brand-soft-text: #1e40af;
+  --brand-border: #bfdbfe;
+}
+
+[data-brand="indigo"] {
+  --brand-primary: #4f46e5;
+  --brand-hover: #4338ca;
+  --brand-on-primary: #ffffff;
+  --brand-soft-bg: #eef2ff;
+  --brand-soft-text: #3730a3;
+  --brand-border: #c7d2fe;
+}
+.dark [data-brand="indigo"],
+[data-brand="indigo"].dark,
+[data-brand="indigo"][data-theme="dark"] {
+  --brand-primary: #818cf8;
+  --brand-hover: #a5b4fc;
+  --brand-on-primary: #0f0d2e;
+  --brand-soft-bg: #312e81;
+  --brand-soft-text: #c7d2fe;
+  --brand-border: rgba(129, 140, 248, 0.45);
+}
+[data-brand="indigo"][data-theme="light"] {
+  --brand-primary: #4f46e5;
+  --brand-hover: #4338ca;
+  --brand-on-primary: #ffffff;
+  --brand-soft-bg: #eef2ff;
+  --brand-soft-text: #3730a3;
+  --brand-border: #c7d2fe;
+}
+
+[data-brand="violet"] {
+  --brand-primary: #7c3aed;
+  --brand-hover: #6d28d9;
+  --brand-on-primary: #ffffff;
+  --brand-soft-bg: #f5f3ff;
+  --brand-soft-text: #5b21b6;
+  --brand-border: #ddd6fe;
+}
+.dark [data-brand="violet"],
+[data-brand="violet"].dark,
+[data-brand="violet"][data-theme="dark"] {
+  --brand-primary: #a78bfa;
+  --brand-hover: #c4b5fd;
+  --brand-on-primary: #1a0b36;
+  --brand-soft-bg: #4c1d95;
+  --brand-soft-text: #ddd6fe;
+  --brand-border: rgba(167, 139, 250, 0.45);
+}
+[data-brand="violet"][data-theme="light"] {
+  --brand-primary: #7c3aed;
+  --brand-hover: #6d28d9;
+  --brand-on-primary: #ffffff;
+  --brand-soft-bg: #f5f3ff;
+  --brand-soft-text: #5b21b6;
+  --brand-border: #ddd6fe;
+}
+
+[data-brand="rose"] {
+  --brand-primary: #e11d48;
+  --brand-hover: #be123c;
+  --brand-on-primary: #ffffff;
+  --brand-soft-bg: #fff1f2;
+  --brand-soft-text: #9f1239;
+  --brand-border: #fecdd3;
+}
+.dark [data-brand="rose"],
+[data-brand="rose"].dark,
+[data-brand="rose"][data-theme="dark"] {
+  --brand-primary: #fb7185;
+  --brand-hover: #fda4af;
+  --brand-on-primary: #2b0610;
+  --brand-soft-bg: #881337;
+  --brand-soft-text: #fecdd3;
+  --brand-border: rgba(251, 113, 133, 0.45);
+}
+[data-brand="rose"][data-theme="light"] {
+  --brand-primary: #e11d48;
+  --brand-hover: #be123c;
+  --brand-on-primary: #ffffff;
+  --brand-soft-bg: #fff1f2;
+  --brand-soft-text: #9f1239;
+  --brand-border: #fecdd3;
+}
+
+[data-brand="amber"] {
+  --brand-primary: #b45309;
+  --brand-hover: #92400e;
+  --brand-on-primary: #ffffff;
+  --brand-soft-bg: #fffbeb;
+  --brand-soft-text: #92400e;
+  --brand-border: #fde68a;
+}
+.dark [data-brand="amber"],
+[data-brand="amber"].dark,
+[data-brand="amber"][data-theme="dark"] {
+  --brand-primary: #f59e0b;
+  --brand-hover: #fbbf24;
+  --brand-on-primary: #1c1917;
+  --brand-soft-bg: #78350f;
+  --brand-soft-text: #fde68a;
+  --brand-border: rgba(245, 158, 11, 0.45);
+}
+[data-brand="amber"][data-theme="light"] {
+  --brand-primary: #b45309;
+  --brand-hover: #92400e;
+  --brand-on-primary: #ffffff;
+  --brand-soft-bg: #fffbeb;
+  --brand-soft-text: #92400e;
+  --brand-border: #fde68a;
+}
+
+[data-brand="slate"] {
+  --brand-primary: #0f172a;
+  --brand-hover: #1e293b;
+  --brand-on-primary: #ffffff;
+  --brand-soft-bg: #f1f5f9;
+  --brand-soft-text: #0f172a;
+  --brand-border: #cbd5e1;
+}
+.dark [data-brand="slate"],
+[data-brand="slate"].dark,
+[data-brand="slate"][data-theme="dark"] {
+  --brand-primary: #f1f5f9;
+  --brand-hover: #ffffff;
+  --brand-on-primary: #0f172a;
+  --brand-soft-bg: #1e293b;
+  --brand-soft-text: #f8fafc;
+  --brand-border: #475569;
+}
+[data-brand="slate"][data-theme="light"] {
+  --brand-primary: #0f172a;
+  --brand-hover: #1e293b;
+  --brand-on-primary: #ffffff;
+  --brand-soft-bg: #f1f5f9;
+  --brand-soft-text: #0f172a;
+  --brand-border: #cbd5e1;
+}
+
+/* ==========================================================================
+   Per-Tenant Typography Tokens
+   ========================================================================== */
+
+[data-font="inter"] {
+  --font-brand: var(--font-inter);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+[data-font="jakarta"] {
+  --font-brand: var(--font-jakarta);
+  font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+}
+[data-font="ibm"] {
+  --font-brand: var(--font-ibm);
+  font-family: var(--font-ibm), ui-sans-serif, system-ui, sans-serif;
+}
+[data-font="merriweather"] {
+  --font-brand: var(--font-merriweather);
+  font-family: var(--font-merriweather), Georgia, serif;
 }
 
 @layer base {
@@ -17,11 +290,14 @@
   }
 
   body {
-    @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-150;
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
+    transition: background-color 150ms ease, color 150ms ease;
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-emerald-600 dark:outline-emerald-400;
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 2px;
   }
 }
 

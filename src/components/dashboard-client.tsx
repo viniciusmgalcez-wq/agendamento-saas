@@ -34,6 +34,7 @@ import {
   Palette,
 } from "lucide-react";
 import { AuditTimeline } from "@/components/audit-timeline";
+import { BrandMark } from "@/components/brand-logo";
 import { BrandingPanel } from "@/components/branding-panel";
 import { LgpdPanel } from "@/components/lgpd-panel";
 import { ShareEmbedPanel } from "@/components/share-embed-panel";
@@ -41,7 +42,7 @@ import { StaffPanel } from "@/components/staff-panel";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { WebhooksPanel } from "@/components/webhooks-panel";
 import { WeeklyCalendar } from "@/components/weekly-calendar";
-import { getBrandPalette, normalizeThemeConfig } from "@/lib/branding";
+import { normalizeThemeConfig } from "@/lib/branding";
 import type { DashboardData } from "@/lib/queries";
 import type {
   AppointmentStatus,
@@ -94,7 +95,6 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
   const [brandConfig, setBrandConfig] = useState(() =>
     normalizeThemeConfig(initialData.organization.theme_config)
   );
-  const brandPalette = getBrandPalette(brandConfig);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -518,13 +518,17 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
   );
 
   return (
-    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div
+      data-brand={brandConfig.accentColor}
+      data-font={brandConfig.fontFamily ?? "inter"}
+      className="flex min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)]"
+    >
       {/* Desktop Corporate Sidebar */}
       <aside
         aria-label="Menu lateral"
-        className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex dark:border-slate-800 dark:bg-slate-900"
+        className="hidden w-64 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--surface-card)] lg:flex"
       >
-        <div className="flex items-center gap-2.5 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+        <div className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] px-5 py-4">
           <Link href="/" className="flex items-center gap-2.5 min-w-0">
             {brandConfig.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -534,18 +538,13 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                 className="h-9 w-9 shrink-0 rounded-lg object-cover"
               />
             ) : (
-              <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white shadow-xs"
-                style={{ backgroundColor: brandPalette.primaryHex }}
-              >
-                <CalendarCheck className="h-5 w-5" aria-hidden="true" />
-              </span>
+              <BrandMark size="md" useBrandTokens />
             )}
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-slate-950 dark:text-white">
+              <p className="truncate text-sm font-bold text-[var(--text-primary)]">
                 {initialData.organization.name}
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] text-[var(--text-muted)]">
                 Plano {initialData.organization.plan.toUpperCase()}
               </p>
             </div>

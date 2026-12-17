@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { TZDate } from "@date-fns/tz";
 import { addDays, format } from "date-fns";
 import { getBusySlotsForOrg, getPublicOrganizationBySlug } from "@/lib/queries";
+import { normalizeThemeConfig } from "@/lib/branding";
 import { getDayUtcRange } from "@/lib/slots";
 import { BookingFlow } from "@/components/booking-flow";
 
@@ -45,14 +46,23 @@ export default async function EmbedBookingPage({
 
   const { from, to } = getDayUtcRange(initialDateStr, organization.timezone);
   const initialBusySlots = await getBusySlotsForOrg(slug, from, to);
+  const brand = normalizeThemeConfig(organization.theme_config);
 
   return (
-    <div className="min-h-screen bg-transparent p-4">
+    <div
+      data-brand={brand.accentColor}
+      data-font={brand.fontFamily ?? "inter"}
+      className="min-h-screen bg-transparent p-4 text-[var(--text-primary)]"
+    >
       <div className="mx-auto max-w-4xl">
         <div className="mb-4">
-          <h1 className="text-xl font-bold text-slate-950">{organization.name}</h1>
+          <h1 className="text-xl font-bold text-[var(--text-primary)]">
+            {organization.name}
+          </h1>
           {organization.description && (
-            <p className="text-xs text-slate-500">{organization.description}</p>
+            <p className="text-xs text-[var(--text-muted)]">
+              {organization.description}
+            </p>
           )}
         </div>
 

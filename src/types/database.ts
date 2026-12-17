@@ -8,9 +8,11 @@ export type BrandAccentColor =
   | "amber"
   | "slate";
 export type BrandBorderRadius = "sharp" | "rounded" | "pill";
+export type BrandFontFamily = "inter" | "jakarta" | "ibm" | "merriweather";
 
 export interface OrganizationThemeConfig {
   accentColor: BrandAccentColor;
+  fontFamily?: BrandFontFamily;
   logoUrl: string;
   coverBannerText: string;
   defaultTheme: "system" | "light" | "dark";

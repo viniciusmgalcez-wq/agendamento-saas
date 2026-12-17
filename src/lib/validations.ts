@@ -238,6 +238,7 @@ export const brandingSchema = z.object({
     "amber",
     "slate",
   ]),
+  fontFamily: z.enum(["inter", "jakarta", "ibm", "merriweather"]).default("inter"),
   logoUrl: z
     .string()
     .trim()
