@@ -253,7 +253,7 @@ describe("cancelDemoAppointmentByToken — paridade Modo Demo (RNF-04)", () => {
     expect(refundsCreateMock).not.toHaveBeenCalled();
   });
 
-  it("cancels a pending_payment hold (sem sinal pago => sem refunded_at)", () => {
+  it("refuses a pending_payment hold (produção só cancela 'confirmed' — migration 12, T-R02)", () => {
     const state = getDemoState();
     const apt = state.appointments.find((a) => a.status === "confirmed");
     if (!apt) throw new Error("Nenhum demo appointment confirmado disponível");
@@ -263,8 +263,10 @@ describe("cancelDemoAppointmentByToken — paridade Modo Demo (RNF-04)", () => {
 
     const ok = cancelDemoAppointmentByToken(apt.cancellation_token);
 
-    expect(ok).toBe(true);
-    expect(apt.status).toBe("cancelled");
+    // Paridade com a RPC cancel_appointment_by_token (migration 12): só
+    // cancela 'confirmed' — pending_payment NÃO é cancelável por token.
+    expect(ok).toBe(false);
+    expect(apt.status).toBe("pending_payment");
     expect(apt.refunded_at).toBeNull();
     expect(refundsCreateMock).not.toHaveBeenCalled();
   });

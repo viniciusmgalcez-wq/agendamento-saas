@@ -585,10 +585,11 @@ function resetReminderCycle(apt: DemoAppointment): void {
 
 export function cancelDemoAppointmentByToken(token: string): boolean {
   const state = getDemoState();
+  // Paridade migration 12 (T-R02): a RPC de produção cancel_appointment_by_token
+  // só cancela status='confirmed' — pending_payment, completed e cancelled não
+  // são canceláveis por token (a action responde com a mensagem de produção).
   const apt = state.appointments.find(
-    (a) =>
-      a.cancellation_token === token &&
-      (a.status === "confirmed" || a.status === "pending_payment")
+    (a) => a.cancellation_token === token && a.status === "confirmed"
   );
   if (!apt) return false;
   // Paridade T-03: cancelar um agendamento com sinal pago (payment intent

@@ -315,9 +315,13 @@ export async function cancelBookingByTokenAction(
     const existing = getDemoAppointmentByToken(token);
     const ok = cancelDemoAppointmentByToken(token);
     if (!ok) {
+      // T-R02 (paridade migration 12): a RPC de produção só cancela
+      // 'confirmed' e retorna NULL nos demais casos (pending_payment,
+      // completed, cancelled) — a action de produção responde exatamente
+      // esta mensagem. O demo emite a mesma mensagem para o mesmo cenário.
       return {
         ok: false,
-        error: "Agendamento não encontrado ou já cancelado/concluído.",
+        error: "Não foi possível cancelar este agendamento.",
       };
     }
 
