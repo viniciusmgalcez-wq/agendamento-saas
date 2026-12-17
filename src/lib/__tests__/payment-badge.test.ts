@@ -9,12 +9,12 @@ const baseAppointment = {
 };
 
 describe("getPaymentBadge (RF-05, texto leigo RF-07)", () => {
-  it('pending_payment → "Aguardando sinal"', () => {
+  it("pending_payment → null (badge de status já cobre — T-R04, sem duplicação)", () => {
     const badge = getPaymentBadge({
       ...baseAppointment,
       status: "pending_payment",
     });
-    expect(badge).toEqual({ label: "Aguardando sinal", variant: "secondary" });
+    expect(badge).toBeNull();
   });
 
   it('payment_intent sem reembolso → "Sinal pago"', () => {
