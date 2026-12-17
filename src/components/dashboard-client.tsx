@@ -543,7 +543,9 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                 Plano {initialData.organization.plan.toUpperCase()}
               </Badge>
               {initialData.mode === "demo" && (
-                <Badge variant="warning">Modo Demo</Badge>
+                <Badge variant="warning" className="hidden sm:inline-flex">
+                  Modo Demo
+                </Badge>
               )}
             </div>
 

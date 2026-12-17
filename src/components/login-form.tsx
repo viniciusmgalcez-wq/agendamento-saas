@@ -71,7 +71,7 @@ export function LoginForm({ demoMode }: { demoMode: boolean }) {
       <GoogleAuthButton label="Continuar com Google (SSO / OAuth 2.0)" />
 
       {demoMode && (
-        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300">
           Modo Demo local ativo (sem variáveis do Supabase). Você pode testar o painel
           completo imediatamente.
         </p>

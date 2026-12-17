@@ -96,7 +96,7 @@ export function WeeklyCalendar({
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
-          <span className="ml-2 text-sm font-semibold capitalize text-slate-800">
+          <span className="ml-2 text-sm font-semibold capitalize text-slate-800 dark:text-slate-100">
             {weekRangeLabel}
           </span>
         </div>
@@ -149,7 +149,7 @@ export function WeeklyCalendar({
 
               <div className="flex-1 space-y-2">
                 {dayApts.length === 0 ? (
-                  <p className="pt-4 text-center text-[11px] text-slate-300">
+                  <p className="pt-4 text-center text-[11px] text-slate-400 dark:text-slate-600">
                     Livre
                   </p>
                 ) : (

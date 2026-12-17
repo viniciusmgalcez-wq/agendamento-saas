@@ -162,9 +162,9 @@ export default function HomePage() {
         <section className="relative overflow-hidden border-b border-slate-200/80 bg-gradient-to-b from-white to-slate-50 dark:border-slate-800/80 dark:from-slate-900 dark:to-slate-950">
           <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24">
             <div className="mx-auto max-w-3xl text-center">
-              <Badge variant="success" className="mb-5 gap-1.5 px-3 py-1">
-                <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Plataforma Corporativa Multi-tenant · LGPD & OWASP Ready
+              <Badge variant="success" className="mb-5 gap-1.5 px-3 py-1 text-center">
+                <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Plataforma Multi-tenant · LGPD &amp; ISO 27001</span>
               </Badge>
 
               <h1 className="text-3xl font-bold tracking-tight text-slate-950 sm:text-5xl dark:text-white">
@@ -184,14 +184,14 @@ export default function HomePage() {
               <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
                 <Link href="/login" className="w-full sm:w-auto">
                   <Button variant="primary" size="lg" className="w-full sm:w-auto">
-                    Testar Painel Corporativo (Demo 1-clique)
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    Testar Painel Demo (1 clique)
+                    <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                   </Button>
                 </Link>
                 <Link href="/agendar/clinica-aurora" className="w-full sm:w-auto">
                   <Button variant="outline" size="lg" className="w-full sm:w-auto">
                     Ver Experiência do Cliente
-                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                    <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
                   </Button>
                 </Link>
               </div>
@@ -281,12 +281,12 @@ export default function HomePage() {
                   key={plan.name}
                   className={
                     plan.highlight
-                      ? "relative border-emerald-500 ring-1 ring-emerald-500 dark:border-emerald-400 dark:ring-emerald-400"
-                      : ""
+                      ? "relative flex flex-col border-emerald-500 ring-1 ring-emerald-500 dark:border-emerald-400 dark:ring-emerald-400"
+                      : "flex flex-col"
                   }
                 >
                   <CardHeader>
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <CardTitle>{plan.name}</CardTitle>
                       {plan.highlight && <Badge variant="success">Mais escolhido</Badge>}
                     </div>
@@ -300,7 +300,7 @@ export default function HomePage() {
                       </span>
                     </div>
                   </CardHeader>
-                  <CardContent className="space-y-5">
+                  <CardContent className="flex flex-1 flex-col justify-between gap-6">
                     <ul className="space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
                       {plan.items.map((item) => (
                         <li key={item} className="flex items-start gap-2">
@@ -312,7 +312,7 @@ export default function HomePage() {
                         </li>
                       ))}
                     </ul>
-                    <Link href={plan.href} className="block">
+                    <Link href={plan.href} className="mt-auto block">
                       <Button
                         variant={plan.highlight ? "primary" : "outline"}
                         className="w-full"

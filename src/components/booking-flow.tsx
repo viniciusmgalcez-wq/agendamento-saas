@@ -643,7 +643,7 @@ export function BookingFlow({
                 <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                   {selectedSlot
                     ? `${formatInTimezone(selectedSlot.startsAtUtc, organization.timezone)} (${selectedService.duration_minutes} min)`
-                    : "Selecione um horário à esquerda"}
+                    : "Selecione um horário no passo 2"}
                 </p>
               </div>
             )}
@@ -699,11 +699,11 @@ export function BookingFlow({
               </div>
 
               <div className="space-y-1">
-                <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer">
+                <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300">
                   <input
                     type="checkbox"
                     data-testid="lgpd-consent-checkbox"
-                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600 dark:border-slate-600 dark:bg-slate-900"
                     {...register("lgpdConsent")}
                   />
                   <span>
@@ -712,7 +712,7 @@ export function BookingFlow({
                     <Link
                       href="/privacidade"
                       target="_blank"
-                      className="font-medium text-emerald-700 underline"
+                      className="font-medium text-emerald-700 underline dark:text-emerald-400"
                     >
                       Política de Privacidade (LGPD)
                     </Link>
