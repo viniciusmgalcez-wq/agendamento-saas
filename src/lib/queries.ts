@@ -1,4 +1,5 @@
 import { normalizeThemeConfig } from "@/lib/branding";
+import { normalizeSidebarConfig } from "@/lib/sidebar";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -124,7 +125,11 @@ export async function getDashboardData(): Promise<DashboardData | null> {
     return {
       mode: "demo",
       userEmail: process.env.NEXT_PUBLIC_DEMO_EMAIL || "demo@agendaflow.dev",
-      organization: state.organization,
+      organization: {
+        ...state.organization,
+        theme_config: normalizeThemeConfig(state.organization.theme_config),
+        sidebar_config: normalizeSidebarConfig(state.organization.sidebar_config),
+      },
       staffMembers: [...(state.staffMembers ?? [])],
       services: state.services,
       availabilityRules: state.availabilityRules,
@@ -299,6 +304,7 @@ export async function getDashboardData(): Promise<DashboardData | null> {
     organization: {
       ...(org as Organization),
       theme_config: normalizeThemeConfig((org as Organization).theme_config),
+      sidebar_config: normalizeSidebarConfig((org as Organization).sidebar_config),
     },
     staffMembers: (staffRes.data ?? []) as StaffMember[],
     services: ((servicesRes.data ?? []) as Service[]).map((s) => ({

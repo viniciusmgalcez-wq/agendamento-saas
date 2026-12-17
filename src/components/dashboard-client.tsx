@@ -1,41 +1,27 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import {
-  CalendarCheck,
-  CalendarOff,
-  Clock,
   Copy,
   Check,
   ExternalLink,
-  LogOut,
   Plus,
   Search,
-  Settings,
   Sparkles,
-  Briefcase,
   CheckCircle2,
   XCircle,
   Loader2,
   Trash2,
   TrendingUp,
-  History,
-  QrCode,
   CalendarDays,
   List,
-  Users,
-  UserCheck,
-  Webhook,
-  ShieldCheck,
   Menu,
-  X,
   Coffee,
-  Palette,
 } from "lucide-react";
 import { AuditTimeline } from "@/components/audit-timeline";
-import { BrandMark } from "@/components/brand-logo";
 import { BrandingPanel } from "@/components/branding-panel";
+import { DashboardSidebar } from "@/components/dashboard-sidebar";
 import { DeleteAccountSection } from "@/components/delete-account-section";
 import { LgpdPanel } from "@/components/lgpd-panel";
 import { ShareEmbedPanel } from "@/components/share-embed-panel";
@@ -45,10 +31,12 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { WebhooksPanel } from "@/components/webhooks-panel";
 import { WeeklyCalendar } from "@/components/weekly-calendar";
 import { normalizeThemeConfig } from "@/lib/branding";
+import { computeSidebarBadges, resolveActiveTab } from "@/lib/sidebar";
 import type { DashboardData } from "@/lib/queries";
 import type {
   AppointmentStatus,
   AvailabilityRule,
+  DashboardTabId,
   WaitlistStatus,
 } from "@/types/database";
 import {
@@ -63,9 +51,8 @@ import {
   updateWaitlistStatusAction,
   upsertAvailabilityOverrideAction,
 } from "@/app/actions/dashboard";
-import { signOutAction } from "@/app/actions/auth";
 import { formatInTimezone } from "@/lib/slots";
-import { cn, DAY_NAMES_PT, TIMEZONES, formatCurrency } from "@/lib/utils";
+import { DAY_NAMES_PT, TIMEZONES, formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -78,22 +65,14 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-type TabId =
-  | "appointments"
-  | "waitlist"
-  | "staff"
-  | "services"
-  | "availability"
-  | "overrides"
-  | "branding"
-  | "webhooks"
-  | "history"
-  | "share"
-  | "lgpd"
-  | "settings";
-
-export function DashboardClient({ initialData }: { initialData: DashboardData }) {
-  const [activeTab, setActiveTab] = useState<TabId>("appointments");
+export function DashboardClient({
+  initialData,
+  initialTab = "appointments",
+}: {
+  initialData: DashboardData;
+  initialTab?: DashboardTabId;
+}) {
+  const [activeTab, setActiveTab] = useState<DashboardTabId>(initialTab);
   const [brandConfig, setBrandConfig] = useState(() =>
     normalizeThemeConfig(initialData.organization.theme_config)
   );
@@ -105,14 +84,19 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
   } | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  // Close mobile drawer on Escape
+  // Keep active tab in sync with browser history (Back/Forward)
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobileNavOpen(false);
+    const onPopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const next = resolveActiveTab(
+        params.get("tab"),
+        initialData.organization.sidebar_config
+      );
+      setActiveTab(next);
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [initialData.organization.sidebar_config]);
 
   // Agenda filters & view mode
   const [agendaView, setAgendaView] = useState<"calendar" | "list">("calendar");
@@ -216,48 +200,10 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
 
   const publicPath = `/agendar/${initialData.organization.slug}`;
 
-  const waitingCount = initialData.waitlistEntries.filter(
-    (w) => w.status === "waiting"
-  ).length;
-  const activeStaffCount = initialData.staffMembers.filter((s) => s.active).length;
-
-  const navGroups = [
-    {
-      title: "Operação",
-      items: [
-        { id: "appointments" as const, label: "Agenda", icon: CalendarCheck },
-        {
-          id: "waitlist" as const,
-          label: `Lista de Espera (${waitingCount})`,
-          icon: Users,
-        },
-        {
-          id: "staff" as const,
-          label: `Equipe (${activeStaffCount})`,
-          icon: UserCheck,
-        },
-      ],
-    },
-    {
-      title: "Catálogo & Horários",
-      items: [
-        { id: "services" as const, label: "Serviços", icon: Briefcase },
-        { id: "availability" as const, label: "Disponibilidade", icon: Clock },
-        { id: "overrides" as const, label: "Bloqueios / Feriados", icon: CalendarOff },
-      ],
-    },
-    {
-      title: "Personalização & Segurança",
-      items: [
-        { id: "branding" as const, label: "Aparência & Marca", icon: Palette },
-        { id: "webhooks" as const, label: "Integrações", icon: Webhook },
-        { id: "history" as const, label: "Histórico", icon: History },
-        { id: "share" as const, label: "QR Code & Site", icon: QrCode },
-        { id: "lgpd" as const, label: "Privacidade & LGPD", icon: ShieldCheck },
-        { id: "settings" as const, label: "Configurações & Plano", icon: Settings },
-      ],
-    },
-  ];
+  const sidebarBadges = useMemo(
+    () => computeSidebarBadges(initialData),
+    [initialData]
+  );
 
   // Analytics KPIs
   const metrics = useMemo(() => {
@@ -304,11 +250,20 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
     });
   }, [initialData.appointments, searchQuery, statusFilter]);
 
-  const handleSelectTab = (id: TabId) => {
+  const handleSelectTab = useCallback((id: DashboardTabId) => {
     setActiveTab(id);
     setFeedback(null);
     setMobileNavOpen(false);
-  };
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (id === "appointments") {
+        url.searchParams.delete("tab");
+      } else {
+        url.searchParams.set("tab", id);
+      }
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
+  }, []);
 
   const handleCopyPublicLink = async () => {
     const fullUrl = `${window.location.origin}${publicPath}`;
@@ -514,130 +469,26 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
     });
   };
 
-  const renderNavItems = () => (
-    <div
-      role="tablist"
-      aria-label="Seções do painel corporativo"
-      className="space-y-6"
-    >
-      {navGroups.map((group) => (
-        <div key={group.title} className="space-y-1">
-          <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-            {group.title}
-          </p>
-          {group.items.map(({ id, label, icon: Icon }) => {
-            const isActive = activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => handleSelectTab(id)}
-                className={cn(
-                  "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors cursor-pointer text-left",
-                  isActive
-                    ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100"
-                )}
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">{label}</span>
-              </button>
-            );
-          })}
-        </div>
-      ))}
-    </div>
-  );
-
   return (
     <div
       data-brand={brandConfig.accentColor}
       data-font={brandConfig.fontFamily ?? "inter"}
       className="flex min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)]"
     >
-      {/* Desktop Corporate Sidebar */}
-      <aside
-        aria-label="Menu lateral"
-        className="hidden w-64 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--surface-card)] lg:flex"
-      >
-        <div className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] px-5 py-4">
-          <Link href="/" className="flex items-center gap-2.5 min-w-0">
-            {brandConfig.logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={brandConfig.logoUrl}
-                alt={initialData.organization.name}
-                className="h-9 w-9 shrink-0 rounded-lg object-cover"
-              />
-            ) : (
-              <BrandMark size="md" useBrandTokens />
-            )}
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-[var(--text-primary)]">
-                {initialData.organization.name}
-              </p>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                Plano {initialData.organization.plan.toUpperCase()}
-              </p>
-            </div>
-          </Link>
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-3 py-5">{renderNavItems()}</div>
-
-        <div className="border-t border-slate-200 p-3 dark:border-slate-800">
-          <p className="mb-2 truncate px-2 text-xs text-slate-500 dark:text-slate-400">
-            {initialData.userEmail}
-          </p>
-          <form action={signOutAction}>
-            <Button type="submit" variant="ghost" size="sm" className="w-full justify-start">
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              Sair da conta
-            </Button>
-          </form>
-        </div>
-      </aside>
-
-      {/* Mobile Drawer Navigation */}
-      {mobileNavOpen && (
-        <div
-          className="fixed inset-0 z-50 flex lg:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Menu de navegação"
-        >
-          <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
-            onClick={() => setMobileNavOpen(false)}
-          />
-          <div className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5 dark:border-slate-800">
-              <span className="font-bold text-slate-950 dark:text-white">
-                {initialData.organization.name}
-              </span>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label="Fechar menu"
-                onClick={() => setMobileNavOpen(false)}
-              >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </Button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-3">{renderNavItems()}</div>
-            <div className="border-t border-slate-200 p-3 dark:border-slate-800">
-              <form action={signOutAction}>
-                <Button type="submit" variant="ghost" size="sm" className="w-full justify-start">
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
-                  Sair
-                </Button>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+      <DashboardSidebar
+        organizationId={initialData.organization.id}
+        organizationName={initialData.organization.name}
+        plan={initialData.organization.plan}
+        userEmail={initialData.userEmail}
+        brandConfig={brandConfig}
+        initialConfig={initialData.organization.sidebar_config}
+        activeTab={activeTab}
+        badges={sidebarBadges}
+        mobileNavOpen={mobileNavOpen}
+        onCloseMobileNav={() => setMobileNavOpen(false)}
+        onSelectTab={handleSelectTab}
+        onFeedback={setFeedback}
+      />
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">

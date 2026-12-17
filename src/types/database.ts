@@ -10,6 +10,30 @@ export type BrandAccentColor =
 export type BrandBorderRadius = "sharp" | "rounded" | "pill";
 export type BrandFontFamily = "inter" | "jakarta" | "ibm" | "merriweather";
 
+export type DashboardTabId =
+  | "appointments"
+  | "waitlist"
+  | "staff"
+  | "services"
+  | "availability"
+  | "overrides"
+  | "branding"
+  | "webhooks"
+  | "history"
+  | "share"
+  | "lgpd"
+  | "settings";
+
+export type SidebarGroupId = "operation" | "catalog" | "customization";
+
+export interface OrganizationSidebarConfig {
+  collapsed: boolean;
+  collapsedGroups: SidebarGroupId[];
+  hiddenItems: DashboardTabId[];
+  itemOrder: DashboardTabId[];
+  pinnedItems: DashboardTabId[];
+}
+
 export interface OrganizationThemeConfig {
   accentColor: BrandAccentColor;
   fontFamily?: BrandFontFamily;
@@ -50,6 +74,7 @@ export interface Organization {
   timezone: string;
   plan: PlanType;
   theme_config?: OrganizationThemeConfig;
+  sidebar_config?: OrganizationSidebarConfig;
   reminders_enabled?: boolean;
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;

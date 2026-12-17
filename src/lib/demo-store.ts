@@ -1,5 +1,6 @@
 import { addDays, addMinutes, format } from "date-fns";
 import { TZDate } from "@date-fns/tz";
+import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar";
 import type {
   Appointment,
   AppointmentEvent,
@@ -96,6 +97,13 @@ function createInitialDemoState(): DemoState {
         defaultTheme: "system",
         borderRadius: "rounded",
         hidePoweredBy: false,
+      },
+      sidebar_config: {
+        ...DEFAULT_SIDEBAR_CONFIG,
+        collapsedGroups: [...DEFAULT_SIDEBAR_CONFIG.collapsedGroups],
+        hiddenItems: [...DEFAULT_SIDEBAR_CONFIG.hiddenItems],
+        itemOrder: [...DEFAULT_SIDEBAR_CONFIG.itemOrder],
+        pinnedItems: [...DEFAULT_SIDEBAR_CONFIG.pinnedItems],
       },
       stripe_customer_id: null,
       stripe_subscription_id: null,

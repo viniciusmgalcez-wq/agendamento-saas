@@ -22,15 +22,18 @@ import {
   brandingSchema,
   organizationSettingsSchema,
   serviceSchema,
+  sidebarConfigSchema,
   staffSchema,
   updateAvailabilitySchema,
   webhookSchema,
   type AvailabilityOverrideInput,
   type BrandingInput,
   type ServiceInput,
+  type SidebarConfigInput,
   type StaffInput,
   type WebhookInput,
 } from "@/lib/validations";
+import { normalizeSidebarConfig } from "@/lib/sidebar";
 import type {
   AppointmentStatus,
   AvailabilityRule,
@@ -778,5 +781,51 @@ export async function updateBrandingAction(
   revalidatePath("/dashboard");
   revalidatePath(`/agendar/${orgSlug}`);
   revalidatePath(`/embed/${orgSlug}`);
+  return { ok: true };
+}
+
+export async function updateSidebarConfigAction(
+  organizationId: string,
+  rawInput: SidebarConfigInput
+): Promise<ActionResponse> {
+  const parsed = sidebarConfigSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error:
+        parsed.error.issues[0]?.message ?? "Configuração do menu lateral inválida.",
+    };
+  }
+
+  const normalized = normalizeSidebarConfig(parsed.data);
+
+  if (!isSupabaseConfigured()) {
+    const state = getDemoState();
+    state.organization.sidebar_config = normalized;
+    state.organization.updated_at = new Date().toISOString();
+    revalidatePath("/dashboard");
+    return { ok: true };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { ok: false, error: "Sessão expirada. Faça login novamente." };
+  }
+
+  const { error } = await supabase
+    .from("organizations")
+    .update({ sidebar_config: normalized })
+    .eq("id", organizationId)
+    .eq("owner_id", user.id);
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  revalidatePath("/dashboard");
   return { ok: true };
 }

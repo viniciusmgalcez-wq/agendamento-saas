@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { isSafeWebhookUrl } from "@/lib/security";
+import {
+  DASHBOARD_TAB_IDS,
+  MAX_PINNED_ITEMS,
+  SIDEBAR_GROUP_IDS,
+} from "@/lib/sidebar";
 
 export const createBookingSchema = z.object({
   orgSlug: z.string().min(2).max(100),
@@ -261,6 +266,19 @@ export const brandingSchema = z.object({
 });
 
 export type BrandingInput = z.infer<typeof brandingSchema>;
+
+const dashboardTabEnum = z.enum(DASHBOARD_TAB_IDS);
+const sidebarGroupEnum = z.enum(SIDEBAR_GROUP_IDS);
+
+export const sidebarConfigSchema = z.object({
+  collapsed: z.boolean().default(false),
+  collapsedGroups: z.array(sidebarGroupEnum).max(SIDEBAR_GROUP_IDS.length).default([]),
+  hiddenItems: z.array(dashboardTabEnum).max(DASHBOARD_TAB_IDS.length).default([]),
+  itemOrder: z.array(dashboardTabEnum).max(DASHBOARD_TAB_IDS.length).default([]),
+  pinnedItems: z.array(dashboardTabEnum).max(MAX_PINNED_ITEMS).default([]),
+});
+
+export type SidebarConfigInput = z.infer<typeof sidebarConfigSchema>;
 
 export const deleteAccountSchema = z.object({
   confirmationText: z
