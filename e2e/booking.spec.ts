@@ -41,22 +41,31 @@ test.describe("Fluxo E2E de Agendamento, Autoatendimento e Login Demo", () => {
     await page.getByTestId("demo-login-button").click();
 
     await page.waitForURL("**/dashboard");
-    // O nome da organização aparece em dois lugares: span do topbar (visível
-    // apenas abaixo de lg) e identidade da sidebar desktop. Exige visível.
+    // Identidade da organização no menu lateral (o <p> só existe com a
+    // sidebar expandida; o link existe sempre, via alt/title).
     await expect(
-      page.locator("p:visible", { hasText: "Clínica Aurora" }).first()
+      page.getByRole("link", { name: "Clínica Aurora" })
     ).toBeVisible();
     await expect(page.getByText("Receita estimada")).toBeVisible();
     await expect(page.getByText("Bloqueios / Feriados")).toBeVisible();
 
-    // Testa alternância de tema claro/escuro
+    // Testa alternância de tema claro/escuro (o tema inicial pode já ser escuro)
     const themeToggle = page.getByTestId("theme-toggle");
     await expect(themeToggle).toBeVisible();
+    const wasDark = await page
+      .locator("html")
+      .evaluate((el) => el.classList.contains("dark"));
     await themeToggle.click();
-    await expect(page.locator("html")).toHaveClass(/dark/);
+    if (wasDark) {
+      await expect(page.locator("html")).not.toHaveClass(/dark/);
+    } else {
+      await expect(page.locator("html")).toHaveClass(/dark/);
+    }
 
     // Testa diálogo de confirmação de exclusão de conta (com proteção da conta demo)
-    await page.getByText("Configurações & Plano").first().click();
+    await page
+      .getByRole("tab", { name: "Configurações & Plano" })
+      .click();
     await page.getByTestId("open-delete-account-button").click();
     await expect(page.getByTestId("delete-account-dialog")).toBeVisible();
     await expect(page.getByTestId("confirm-delete-account-button")).toBeDisabled();
