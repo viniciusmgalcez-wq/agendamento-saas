@@ -344,7 +344,10 @@ describe("updateDemoAppointmentStatus — paridade Modo Demo (T-04, RNF-04)", ()
 
     const ok = updateDemoAppointmentStatus(apt.id, "cancelled");
 
-    expect(ok).toBe(true);
+    // Paridade produção (T-R01 rodada 2): transição só efetiva a partir de
+    // 'confirmed' — origem 'completed' retorna false e não muda o status.
+    expect(ok).toBe(false);
+    expect(apt.status).toBe("completed");
     // Sem transição confirmed→cancelled efetivada: sem refund simulado
     expect(apt.refunded_at).toBeNull();
   });
@@ -360,7 +363,7 @@ describe("updateDemoAppointmentStatus — paridade Modo Demo (T-04, RNF-04)", ()
 
     const ok = updateDemoAppointmentStatus(apt.id, "cancelled");
 
-    expect(ok).toBe(true);
+    expect(ok).toBe(false);
     expect(apt.refunded_at).toBeNull();
   });
 });

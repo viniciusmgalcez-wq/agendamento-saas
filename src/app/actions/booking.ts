@@ -389,16 +389,33 @@ export async function cancelBookingByTokenAction(
           .maybeSingle();
         orgId = (orgRow as { id?: string } | null)?.id ?? null;
       }
+      // Fail-closed (review rodada 2): sem organization_id resolvido, a busca
+      // NÃO cai para cancellation_token apenas — o refund é pulado com log.
+      if (!orgId) {
+        console.error(
+          "[Refund deposit] skipped: organização não resolvida a partir do slug (guard multi-tenant)"
+        );
+      }
     }
 
-    let payQuery = admin
-      .from("appointments")
-      .select("id, status, stripe_payment_intent_id, refunded_at")
-      .eq("cancellation_token", token);
-    if (orgId) {
-      payQuery = payQuery.eq("organization_id", orgId);
+    type PaymentRow = {
+      id: string;
+      status: string;
+      stripe_payment_intent_id: string | null;
+      refunded_at: string | null;
+    };
+    let payRow: PaymentRow | null = null;
+    if (!(beforeCancel && !orgId)) {
+      let payQuery = admin
+        .from("appointments")
+        .select("id, status, stripe_payment_intent_id, refunded_at")
+        .eq("cancellation_token", token);
+      if (orgId) {
+        payQuery = payQuery.eq("organization_id", orgId);
+      }
+      const result = await payQuery.maybeSingle();
+      payRow = (result.data as PaymentRow | null) ?? null;
     }
-    const { data: payRow } = await payQuery.maybeSingle();
 
     if (payRow?.stripe_payment_intent_id && !payRow.refunded_at) {
       const refund = await refundDeposit(payRow);

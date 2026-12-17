@@ -518,6 +518,9 @@ export function updateDemoAppointmentStatus(
   // confirmed→cancelled efetivada — 'completed'/'no_show' (origem ou
   // tentativa forjada) nunca marcam refunded_at.
   const wasConfirmed = target.status === "confirmed";
+  // Paridade T-R01 (review rodada 2): a produção só efetiva transições a
+  // partir de 'confirmed' (update condicional) — o demo espelha o gate.
+  if (!wasConfirmed) return false;
   target.status = status;
   // Paridade T-04 (RF-01/RNF-04): cancelamento pelo dono de agendamento com
   // sinal pago (payment intent simulado, ainda não reembolsado) marca
