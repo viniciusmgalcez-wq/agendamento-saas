@@ -28,6 +28,26 @@ Acesse:
 2. Aplique a migration em `supabase/migrations/20261216000001_initial_schema.sql` (via `supabase db push` ou SQL Editor).
 3. Opcionalmente rode `supabase/seed.sql` para criar a organização demo `clinica-aurora`.
 
+## Configurar pagamentos (Stripe) e e-mails reais
+
+Por padrão, o sistema funciona sem nenhuma chave externa (Modo Demo): o sinal vira "pagar no local" e os e-mails ficam registrados apenas no log. Para ativar o pagamento online do sinal e o envio real de e-mails, configure as variáveis abaixo na Vercel (Settings → Environment Variables), **nesta ordem**:
+
+1. **`STRIPE_SECRET_KEY`** (começa com `sk_...`): destrava o Checkout do sinal. Com ela, agendamentos de serviços que pedem sinal passam a abrir a página de pagamento do Stripe antes de confirmar.
+2. **`STRIPE_WEBHOOK_SECRET`** (começa com `whsec_...`): destrava a validação do webhook do Stripe, ou seja, a confirmação automática de que o pagamento realmente aconteceu (e a liberação do horário se o checkout expirar).
+3. **`RESEND_API_KEY`** (começa com `re_...`): destrava o envio real de e-mails (confirmação de agendamento, lembretes e avisos) pelo Resend, em vez de apenas registrar no log.
+
+### Passo a passo resumido (Stripe)
+
+1. Crie uma conta em [stripe.com](https://stripe.com) (o modo de teste já vem ativado).
+2. No painel, vá em *Developers → API keys* e copie a **Secret key** de teste (`sk_test_...`) para a variável `STRIPE_SECRET_KEY` na Vercel.
+3. Ainda em *Developers*, abra **Webhooks** e clique em *Add endpoint*:
+   - **URL do endpoint**: `https://<dominio>/api/webhooks/stripe` (substitua `<dominio>` pelo seu domínio de produção, ex.: `seuapp.vercel.app`).
+   - **Eventos**: selecione `checkout.session.completed` (pagamento confirmado) e `checkout.session.expired` (checkout expirado e horário liberado).
+4. Crie o endpoint, clique nele e copie o **Signing secret** (`whsec_...`) para a variável `STRIPE_WEBHOOK_SECRET` na Vercel.
+5. Feito isso, faça um **redeploy** da aplicação na Vercel para que as novas variáveis entrem em vigor.
+
+> **Sem as chaves, nada quebra:** o cliente agenda normalmente, recebe o aviso de que o sinal será pago no local no dia do atendimento, e os e-mails continuam sendo gerados apenas no log do servidor.
+
 ## Lembretes automáticos (plano gratuito)
 
 No plano gratuito (Vercel Hobby), o cron diário da Vercel (`0 11 * * *`, ver `vercel.json`) dispara o endpoint de lembretes uma vez ao dia — ele funciona como **rede de segurança**. Para que os lembretes de 24h e 2h cheguem nos horários certos, crie um job horário no [cron-job.org](https://cron-job.org):
