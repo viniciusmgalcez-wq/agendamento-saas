@@ -41,7 +41,11 @@ test.describe("Fluxo E2E de Agendamento, Autoatendimento e Login Demo", () => {
     await page.getByTestId("demo-login-button").click();
 
     await page.waitForURL("**/dashboard");
-    await expect(page.getByText("Clínica Aurora").first()).toBeVisible();
+    // O nome da organização aparece em dois lugares: span do topbar (visível
+    // apenas abaixo de lg) e identidade da sidebar desktop. Exige visível.
+    await expect(
+      page.locator("p:visible", { hasText: "Clínica Aurora" }).first()
+    ).toBeVisible();
     await expect(page.getByText("Receita estimada")).toBeVisible();
     await expect(page.getByText("Bloqueios / Feriados")).toBeVisible();
 
