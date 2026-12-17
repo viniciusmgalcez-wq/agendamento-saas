@@ -55,7 +55,7 @@ export async function sendBookingConfirmationEmail(
           <p style="margin: 0;"><strong>Data e horário:</strong> ${formattedDate} (${escapeHtml(params.timezone)})</p>
         </div>
         <div style="margin-bottom: 20px;">
-          <a href="${icsUrl}" style="display: inline-block; background: #059669; color: #ffffff; text-decoration: none; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; margin-right: 8px;">
+          <a href="${icsUrl}" style="display: inline-block; background: #047857; color: #ffffff; text-decoration: none; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; margin-right: 8px;">
             Adicionar ao Calendário (.ics)
           </a>
           <a href="${manageUrl}" style="display: inline-block; background: #f1f5f9; color: #0f172a; text-decoration: none; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 500;">
@@ -116,7 +116,7 @@ export async function sendWaitlistOpeningEmail(
           Houve um cancelamento em <strong>${formattedDate}</strong> na <strong>${params.organizationName}</strong>
           para o serviço <strong>${params.serviceName}</strong>.
         </p>
-        <a href="${bookingUrl}" style="display: inline-block; background: #059669; color: #ffffff; text-decoration: none; padding: 12px 18px; border-radius: 8px; font-size: 14px; font-weight: 600;">
+        <a href="${bookingUrl}" style="display: inline-block; background: #047857; color: #ffffff; text-decoration: none; padding: 12px 18px; border-radius: 8px; font-size: 14px; font-weight: 600;">
           Garantir horário agora
         </a>
       </div>
@@ -186,7 +186,7 @@ export async function sendBookingReminderEmail(
           <p style="margin: 0;"><strong>Quando:</strong> ${formattedDate} (${escapeHtml(params.timezone)})</p>
         </div>
         <div style="margin-bottom: 10px;">
-          <a href="${confirmUrl}" style="display: inline-block; background: #059669; color: #ffffff; text-decoration: none; padding: 12px 18px; border-radius: 8px; font-size: 14px; font-weight: 600;">
+          <a href="${confirmUrl}" style="display: inline-block; background: #047857; color: #ffffff; text-decoration: none; padding: 12px 18px; border-radius: 8px; font-size: 14px; font-weight: 600;">
             Vou comparecer
           </a>
         </div>
