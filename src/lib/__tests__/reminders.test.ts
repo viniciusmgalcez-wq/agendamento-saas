@@ -1,10 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDueReminders } from "@/lib/reminders";
+import { resetRateLimitStore } from "@/lib/rate-limit";
 
 const rpcMock = vi.hoisted(() => vi.fn());
+const fromMock = vi.hoisted(() => vi.fn());
+const dispatchMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => ({ rpc: rpcMock }),
+  createAdminClient: () => ({ rpc: rpcMock, from: fromMock }),
+}));
+
+vi.mock("@/lib/webhooks", () => ({
+  dispatchOrganizationWebhooks: dispatchMock,
 }));
 
 import { GET as confirmGET } from "@/app/api/appointments/[token]/confirmar/route";
@@ -155,6 +162,18 @@ describe("GET /api/appointments/[token]/confirmar", () => {
 
   beforeEach(() => {
     rpcMock.mockReset();
+    dispatchMock.mockReset();
+    resetRateLimitStore();
+    // Default: admin lookup of organization_id succeeds for org-1
+    fromMock.mockReset();
+    fromMock.mockReturnValue({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: () =>
+            Promise.resolve({ data: { organization_id: "org-1" }, error: null }),
+        }),
+      }),
+    });
   });
 
   it("redirects 302 to ?confirmado=1 when the RPC confirms the appointment", async () => {
@@ -243,5 +262,106 @@ describe("GET /api/appointments/[token]/confirmar", () => {
     expect(res.headers.get("location")).toBe(
       `https://agendaflow.test/agendamento/${VALID_TOKEN}?confirmado=0`
     );
+  });
+
+  it("dispatches the appointment.confirmed webhook once with the correct organization_id", async () => {
+    rpcMock.mockResolvedValue({
+      data: {
+        id: "apt-1",
+        customer_confirmed_at: "2026-12-21T10:00:00.000Z",
+        status: "confirmed",
+      },
+      error: null,
+    });
+
+    const res = await makeRequest(VALID_TOKEN);
+
+    expect(res.headers.get("location")).toBe(
+      `https://agendaflow.test/agendamento/${VALID_TOKEN}?confirmado=1`
+    );
+    expect(dispatchMock).toHaveBeenCalledTimes(1);
+    expect(dispatchMock).toHaveBeenCalledWith("org-1", "appointment.confirmed", {
+      appointment_id: "apt-1",
+      customer_confirmed_at: "2026-12-21T10:00:00.000Z",
+      status: "confirmed",
+    });
+  });
+
+  it("does not dispatch the webhook when the confirmation fails (RPC returns NULL)", async () => {
+    rpcMock.mockResolvedValue({ data: null, error: null });
+
+    const res = await makeRequest(VALID_TOKEN);
+
+    expect(res.headers.get("location")).toBe(
+      `https://agendaflow.test/agendamento/${VALID_TOKEN}?confirmado=0`
+    );
+    expect(dispatchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not dispatch the webhook when the organization_id lookup finds nothing", async () => {
+    rpcMock.mockResolvedValue({
+      data: { id: "apt-1", customer_confirmed_at: null, status: "confirmed" },
+      error: null,
+    });
+    fromMock.mockReturnValue({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: () => Promise.resolve({ data: null, error: null }),
+        }),
+      }),
+    });
+
+    const res = await makeRequest(VALID_TOKEN);
+
+    expect(res.headers.get("location")).toBe(
+      `https://agendaflow.test/agendamento/${VALID_TOKEN}?confirmado=1`
+    );
+    expect(dispatchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps the success redirect even when the webhook dispatch fails", async () => {
+    rpcMock.mockResolvedValue({
+      data: {
+        id: "apt-1",
+        customer_confirmed_at: "2026-12-21T10:00:00.000Z",
+        status: "confirmed",
+      },
+      error: null,
+    });
+    dispatchMock.mockRejectedValue(new Error("webhook endpoint down"));
+
+    const res = await makeRequest(VALID_TOKEN);
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(
+      `https://agendaflow.test/agendamento/${VALID_TOKEN}?confirmado=1`
+    );
+  });
+
+  it("blocks the 11th confirmation from the same IP within 1 minute (rate limit)", async () => {
+    rpcMock.mockResolvedValue({
+      data: {
+        id: "apt-1",
+        customer_confirmed_at: "2026-12-21T10:00:00.000Z",
+        status: "confirmed",
+      },
+      error: null,
+    });
+
+    for (let i = 0; i < 10; i++) {
+      const res = await makeRequest(VALID_TOKEN);
+      expect(res.headers.get("location")).toContain("confirmado=1");
+    }
+    expect(rpcMock).toHaveBeenCalledTimes(10);
+
+    const blocked = await makeRequest(VALID_TOKEN);
+
+    expect(blocked.status).toBe(302);
+    expect(blocked.headers.get("location")).toBe(
+      `https://agendaflow.test/agendamento/${VALID_TOKEN}?confirmado=0`
+    );
+    // Rate-limited request never reaches the RPC
+    expect(rpcMock).toHaveBeenCalledTimes(10);
+    expect(dispatchMock).toHaveBeenCalledTimes(10);
   });
 });

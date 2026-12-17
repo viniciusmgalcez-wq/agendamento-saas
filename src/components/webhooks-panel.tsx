@@ -32,9 +32,12 @@ import {
 
 const ALL_EVENTS = [
   { id: "appointment.created" as const, label: "Agendamento criado" },
+  { id: "appointment.confirmed" as const, label: "Presença confirmada" },
   { id: "appointment.rescheduled" as const, label: "Horário reagendado" },
   { id: "appointment.cancelled" as const, label: "Reserva cancelada" },
 ];
+
+type WebhookEventSelection = (typeof ALL_EVENTS)[number]["id"];
 
 export function WebhooksPanel({
   organizationId,
@@ -50,15 +53,16 @@ export function WebhooksPanel({
   onFeedback: (fb: { type: "ok" | "err"; text: string }) => void;
 }) {
   const [url, setUrl] = useState("");
-  const [selectedEvents, setSelectedEvents] = useState<
-    Array<"appointment.created" | "appointment.rescheduled" | "appointment.cancelled">
-  >(["appointment.created", "appointment.rescheduled", "appointment.cancelled"]);
+  const [selectedEvents, setSelectedEvents] = useState<WebhookEventSelection[]>([
+    "appointment.created",
+    "appointment.confirmed",
+    "appointment.rescheduled",
+    "appointment.cancelled",
+  ]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const toggleEvent = (
-    eventId: "appointment.created" | "appointment.rescheduled" | "appointment.cancelled"
-  ) => {
+  const toggleEvent = (eventId: WebhookEventSelection) => {
     setSelectedEvents((prev) =>
       prev.includes(eventId)
         ? prev.filter((e) => e !== eventId)
@@ -136,8 +140,8 @@ export function WebhooksPanel({
             </CardTitle>
             <CardDescription>
               Avise outros sistemas automaticamente (WhatsApp, planilhas, CRM ou
-              ferramentas de automação) sempre que houver um novo agendamento ou
-              cancelamento.
+              ferramentas de automação) sempre que houver um novo agendamento,
+              confirmação de presença ou cancelamento.
             </CardDescription>
           </CardHeader>
           <CardContent>

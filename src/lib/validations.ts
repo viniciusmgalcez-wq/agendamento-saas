@@ -214,6 +214,7 @@ export const webhookSchema = z.object({
         "appointment.created",
         "appointment.rescheduled",
         "appointment.cancelled",
+        "appointment.confirmed",
       ])
     )
     .min(1, "Selecione pelo menos um evento"),

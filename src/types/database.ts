@@ -211,6 +211,7 @@ export type WebhookEventType =
   | "appointment.created"
   | "appointment.rescheduled"
   | "appointment.cancelled"
+  | "appointment.confirmed"
   | "webhook.test";
 
 export interface OrganizationWebhook {
