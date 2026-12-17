@@ -94,6 +94,41 @@ Plano: specs/2026-12-16-programa-inovacao-agendaflow/plan-fase-2-stripe.md
   marcado (deploy/E2E produção condicionados à aprovação do usuário).
 - Depende de: T-07
 
+## T-R01 [M] Correção do review #1: RF-02 enforced no servidor (Major)
+- Faz: updateAppointmentStatusAction com update condicional
+  `.eq("status","confirmed")` + returning — refund só se a transição aconteceu;
+  refundDeposit passa a recusar também `no_show` (e qualquer status ≠ confirmed
+  no momento do cancelamento); corrigir dashboard-refund.test.ts para testar
+  cancelamento de appointment JÁ completed (deve NÃO reembolsar); réplica da
+  trava em updateDemoAppointmentStatus.
+- Arquivos: src/app/actions/dashboard.ts, src/lib/stripe.ts, src/lib/demo-store.ts,
+  src/lib/__tests__/dashboard-refund.test.ts
+- Aceite: `npx vitest run` verde com novo cenário (completed prévio → 0 refunds);
+  suíte + tsc limpos.
+- Depende de: —
+
+## T-R02 [S] Correção do review #2: paridade demo no cancel por token
+- Faz: cancelDemoAppointmentByToken volta a aceitar somente `confirmed`
+  (alinha com a RPC de produção, migration 12) — mensagem de erro para
+  pending_payment igual à de produção.
+- Arquivos: src/lib/demo-store.ts, testes demo afetados
+- Aceite: `npx vitest run` verde; comportamento demo == produção.
+- Depende de: —
+
+## T-R03 [S] Correção do review #3: filtro de organização no refund por token
+- Faz: na busca do payment row em cancelBookingByTokenAction, adicionar
+  `.eq("organization_id", …)` resolvido do beforeCancel.organization_slug.
+- Arquivos: src/app/actions/booking.ts, src/lib/__tests__/stripe-refund.test.ts
+- Aceite: teste com asserção do filtro org na query passa; suíte verde.
+- Depende de: —
+
+## T-R04 [S] Correção do review #4: badge de pagamento sem duplicação
+- Faz: getPaymentBadge retorna null para pending_payment (o badge de status já
+  exibe "Aguardando sinal"); ajustar testes do payment-badge.
+- Arquivos: src/lib/payment-badge.ts, src/lib/__tests__/payment-badge.test.ts
+- Aceite: `npx vitest run` verde; sem badge duplicado na renderização.
+- Depende de: —
+
 ## Ordem sugerida
 **T-01** → **T-02** ∥ T-03 → T-04 ∥ T-05 → T-06 → **T-07** → T-08
 (caminho crítico em negrito: T-01, T-02/T-03, T-07)
@@ -116,11 +151,15 @@ Plano: specs/2026-12-16-programa-inovacao-agendaflow/plan-fase-2-stripe.md
 | RNF-06 (env config) | T-07 | README + vercel env ls |
 
 ## Execução
-- [ ] T-01
-- [ ] T-02
-- [ ] T-03
-- [ ] T-04
-- [ ] T-05
-- [ ] T-06
-- [ ] T-07
-- [ ] T-08
+- [x] T-01 (eed0b5a)
+- [x] T-02 (7ffc5d5)
+- [x] T-03 (ed0b787)
+- [x] T-04 (55e50d3)
+- [x] T-05 (9fcb887)
+- [x] T-06 (aee0765)
+- [x] T-07 (771d819)
+- [x] T-08 (validação: Vitest 93/93, ESLint 0, build 0, E2E local 4/4+1 skip)
+- [x] T-R01 (7a41c13)
+- [x] T-R02 (a1405c5)
+- [x] T-R03 (9fff4a0)
+- [x] T-R04 (f845170)

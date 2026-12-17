@@ -1,8 +1,9 @@
 Feature: programa-inovacao-agendaflow
-Fase atual: Fase 2 (Pagamento online Stripe) — fase 4-6/8 (tasks aprovadas, implementação autorizada pelo usuário)
+Fase atual: Fase 2 (Pagamento online Stripe) — fase 7/8 CONCLUÍDA: review convergiu na rodada 2 (APROVADO COM RESSALVAS, Low restantes aceitos)
 Última atualização: 2026-12-17
-Próximo passo: wf-implement — T-01 primeiro (migration 16 + tipos), depois T-02 ∥ T-03
-Bloqueios: — (plan e tasks aprovados pelo usuário em 2026-12-17)
+Próximo passo: wf-finish — destino do branch e deploy de produção dependem de aprovação explícita do usuário; E2E de produção da Fase 2 só após deploy
+Bloqueios: — (aguardando usuário: aprovar merge/push/deploy)
+Riscos aceitos F2: corrida pagamento×liberação de hold e falha do Checkout com Stripe configurado (pré-existentes, review #5/#6) — candidatos a fase futura; E2E de refund/badge não existe (webhook exige Stripe real)
 Riscos aceitos: F2 (job horário cron-job.org a configurar pelo usuário — README), F5 (sem retry), F6 (cast sem índice), F7 (GET mutante, DT-03)
 Retro: fast-forward puxou commit de outra sessão — validar commits esperados antes de mergear; E2E do cron agora existe; Vercel não auto-deploya push (usar `npx vercel deploy --prod` ou religar integração Git)
 Obs: produção atual (fptgcxv2y) inclui Fase 1 + feature sidebar do usuário (5dc4c22); main 26f679e difere só em specs de teste
