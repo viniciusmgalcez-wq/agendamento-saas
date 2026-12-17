@@ -31,6 +31,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { WebhooksPanel } from "@/components/webhooks-panel";
 import { WeeklyCalendar } from "@/components/weekly-calendar";
 import { normalizeThemeConfig } from "@/lib/branding";
+import { getPaymentBadge } from "@/lib/payment-badge";
 import { computeSidebarBadges, resolveActiveTab } from "@/lib/sidebar";
 import type { DashboardData } from "@/lib/queries";
 import type {
@@ -706,7 +707,9 @@ export function DashboardClient({
                   </p>
                 ) : (
                   <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {filteredAppointments.map((apt) => (
+                    {filteredAppointments.map((apt) => {
+                      const paymentBadge = getPaymentBadge(apt);
+                      return (
                       <div
                         key={apt.id}
                         className="flex flex-wrap items-center justify-between gap-4 py-4"
@@ -722,6 +725,8 @@ export function DashboardClient({
                                   ? "success"
                                   : apt.status === "completed"
                                   ? "secondary"
+                                  : apt.status === "pending_payment"
+                                  ? "secondary"
                                   : "destructive"
                               }
                             >
@@ -729,8 +734,15 @@ export function DashboardClient({
                                 ? "Confirmado"
                                 : apt.status === "completed"
                                 ? "Concluído"
+                                : apt.status === "pending_payment"
+                                ? "Aguardando sinal"
                                 : "Cancelado"}
                             </Badge>
+                            {paymentBadge && (
+                              <Badge variant={paymentBadge.variant}>
+                                {paymentBadge.label}
+                              </Badge>
+                            )}
                             {apt.customer_confirmed_at && (
                               <Badge variant="success" className="gap-1">
                                 <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
@@ -789,7 +801,8 @@ export function DashboardClient({
                           )}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>

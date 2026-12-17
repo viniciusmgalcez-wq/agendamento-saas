@@ -294,6 +294,9 @@ export async function getDashboardData(): Promise<DashboardData | null> {
       status: typed.status,
       payment_expires_at: typed.payment_expires_at ?? null,
       customer_confirmed_at: typed.customer_confirmed_at ?? null,
+      stripe_payment_intent_id: typed.stripe_payment_intent_id ?? null,
+      refunded_at: typed.refunded_at ?? null,
+      confirmation_email_sent_at: typed.confirmation_email_sent_at ?? null,
       created_at: typed.created_at,
     };
   });
