@@ -31,14 +31,17 @@ import {
   Menu,
   X,
   Coffee,
+  Palette,
 } from "lucide-react";
 import { AuditTimeline } from "@/components/audit-timeline";
+import { BrandingPanel } from "@/components/branding-panel";
 import { LgpdPanel } from "@/components/lgpd-panel";
 import { ShareEmbedPanel } from "@/components/share-embed-panel";
 import { StaffPanel } from "@/components/staff-panel";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { WebhooksPanel } from "@/components/webhooks-panel";
 import { WeeklyCalendar } from "@/components/weekly-calendar";
+import { getBrandPalette, normalizeThemeConfig } from "@/lib/branding";
 import type { DashboardData } from "@/lib/queries";
 import type {
   AppointmentStatus,
@@ -79,6 +82,7 @@ type TabId =
   | "services"
   | "availability"
   | "overrides"
+  | "branding"
   | "webhooks"
   | "history"
   | "share"
@@ -87,6 +91,10 @@ type TabId =
 
 export function DashboardClient({ initialData }: { initialData: DashboardData }) {
   const [activeTab, setActiveTab] = useState<TabId>("appointments");
+  const [brandConfig, setBrandConfig] = useState(() =>
+    normalizeThemeConfig(initialData.organization.theme_config)
+  );
+  const brandPalette = getBrandPalette(brandConfig);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -236,6 +244,7 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
     {
       title: "Enterprise & Compliance",
       items: [
+        { id: "branding" as const, label: "Aparência & Marca", icon: Palette },
         { id: "webhooks" as const, label: "Webhooks", icon: Webhook },
         { id: "history" as const, label: "Histórico", icon: History },
         { id: "share" as const, label: "QR & Embed", icon: QrCode },
@@ -517,9 +526,21 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
       >
         <div className="flex items-center gap-2.5 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
           <Link href="/" className="flex items-center gap-2.5 min-w-0">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-xs">
-              <CalendarCheck className="h-5 w-5" aria-hidden="true" />
-            </span>
+            {brandConfig.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={brandConfig.logoUrl}
+                alt={initialData.organization.name}
+                className="h-9 w-9 shrink-0 rounded-lg object-cover"
+              />
+            ) : (
+              <span
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white shadow-xs"
+                style={{ backgroundColor: brandPalette.primaryHex }}
+              >
+                <CalendarCheck className="h-5 w-5" aria-hidden="true" />
+              </span>
+            )}
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-slate-950 dark:text-white">
                 {initialData.organization.name}
@@ -1424,6 +1445,18 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                 </CardContent>
               </Card>
             </div>
+          )}
+
+          {/* TAB 4A: Branding & White-Label */}
+          {activeTab === "branding" && (
+            <BrandingPanel
+              organizationId={initialData.organization.id}
+              organizationName={initialData.organization.name}
+              organizationSlug={initialData.organization.slug}
+              initialConfig={brandConfig}
+              onConfigChange={setBrandConfig}
+              onFeedback={setFeedback}
+            />
           )}
 
           {/* TAB 4B: Outbound Webhooks */}

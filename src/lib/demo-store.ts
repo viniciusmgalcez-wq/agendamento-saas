@@ -70,6 +70,14 @@ function createInitialDemoState(): DemoState {
         "Atendimento personalizado em nutrição clínica, avaliação metabólica e acompanhamento esportivo.",
       timezone: "America/Sao_Paulo",
       plan: "pro",
+      theme_config: {
+        accentColor: "emerald",
+        logoUrl: "",
+        coverBannerText: "",
+        defaultTheme: "system",
+        borderRadius: "rounded",
+        hidePoweredBy: false,
+      },
       stripe_customer_id: null,
       stripe_subscription_id: null,
       created_at: nowIso,
@@ -290,6 +298,7 @@ export function getDemoPublicOrganization(slug: string): PublicOrganization | nu
     slug: state.organization.slug,
     description: state.organization.description,
     timezone: state.organization.timezone,
+    theme_config: state.organization.theme_config,
     services: state.services
       .filter((s) => s.active)
       .map(

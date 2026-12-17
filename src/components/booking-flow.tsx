@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -28,6 +28,11 @@ import {
   formatInTimezone,
   type AvailableSlot,
 } from "@/lib/slots";
+import {
+  getBrandPalette,
+  getRadiusClasses,
+  normalizeThemeConfig,
+} from "@/lib/branding";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { BusySlot, PublicOrganization, PublicService } from "@/types/database";
 import { Button } from "@/components/ui/button";
@@ -67,6 +72,31 @@ export function BookingFlow({
   initialBusySlots,
   serverNowIso,
 }: BookingFlowProps) {
+  const brand = useMemo(
+    () => normalizeThemeConfig(organization.theme_config),
+    [organization.theme_config]
+  );
+  const palette = useMemo(() => getBrandPalette(brand), [brand]);
+  const radius = useMemo(
+    () => getRadiusClasses(brand.borderRadius),
+    [brand.borderRadius]
+  );
+
+  // Respect tenant defaultTheme if visitor hasn't explicitly chosen a theme
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("agendaflow-theme");
+      if (!saved && brand.defaultTheme !== "system") {
+        document.documentElement.classList.toggle(
+          "dark",
+          brand.defaultTheme === "dark"
+        );
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [brand.defaultTheme]);
+
   const [selectedService, setSelectedService] = useState<PublicService | null>(
     organization.services[0] ?? null
   );
@@ -388,10 +418,19 @@ export function BookingFlow({
                     onClick={() => handleServiceSelect(service)}
                     data-testid={`service-option-${service.id}`}
                     aria-pressed={isSelected}
-                    className={cn(
-                      "flex w-full items-start justify-between rounded-xl border p-4 text-left transition-all cursor-pointer",
+                    style={
                       isSelected
-                        ? "border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600 dark:border-emerald-400 dark:bg-emerald-950/40 dark:ring-emerald-400"
+                        ? {
+                            borderColor: palette.primaryHex,
+                            boxShadow: `0 0 0 1px ${palette.primaryHex}`,
+                          }
+                        : undefined
+                    }
+                    className={cn(
+                      "flex w-full items-start justify-between border p-4 text-left transition-all cursor-pointer",
+                      radius.card,
+                      isSelected
+                        ? "bg-slate-50/70 dark:bg-slate-800/60"
                         : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950/60 dark:hover:border-slate-700"
                     )}
                   >
@@ -448,12 +487,21 @@ export function BookingFlow({
                   <button
                     type="button"
                     aria-pressed={selectedStaffId === ""}
+                    style={
+                      selectedStaffId === ""
+                        ? {
+                            backgroundColor: palette.primaryHex,
+                            borderColor: palette.primaryHex,
+                            color: palette.foregroundHex,
+                          }
+                        : undefined
+                    }
                     onClick={() => handleStaffChange("")}
                     className={cn(
-                      "rounded-lg border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer",
-                      selectedStaffId === ""
-                        ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-slate-950"
-                        : "border-slate-200 bg-white text-slate-700 hover:border-emerald-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-emerald-500"
+                      "border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer",
+                      radius.button,
+                      selectedStaffId !== "" &&
+                        "border-slate-200 bg-white text-slate-700 hover:border-slate-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200"
                     )}
                   >
                     Qualquer disponível (Round-Robin)
@@ -463,12 +511,21 @@ export function BookingFlow({
                       key={st.id}
                       type="button"
                       aria-pressed={selectedStaffId === st.id}
+                      style={
+                        selectedStaffId === st.id
+                          ? {
+                              backgroundColor: palette.primaryHex,
+                              borderColor: palette.primaryHex,
+                              color: palette.foregroundHex,
+                            }
+                          : undefined
+                      }
                       onClick={() => handleStaffChange(st.id)}
                       className={cn(
-                        "rounded-lg border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer",
-                        selectedStaffId === st.id
-                          ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-slate-950"
-                          : "border-slate-200 bg-white text-slate-700 hover:border-emerald-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-emerald-500"
+                        "border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer",
+                        radius.button,
+                        selectedStaffId !== st.id &&
+                          "border-slate-200 bg-white text-slate-700 hover:border-slate-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200"
                       )}
                     >
                       {st.name}
@@ -489,15 +546,24 @@ export function BookingFlow({
                     onClick={() => handleDateChange(opt.dateStr)}
                     data-testid={`date-option-${opt.dateStr}`}
                     aria-pressed={isSelected}
+                    style={
+                      isSelected
+                        ? {
+                            backgroundColor: palette.primaryHex,
+                            borderColor: palette.primaryHex,
+                            color: palette.foregroundHex,
+                          }
+                        : undefined
+                    }
                     className={cn(
-                      "flex min-w-[68px] flex-col items-center rounded-xl border px-3 py-2.5 text-center transition-all cursor-pointer",
+                      "flex min-w-[68px] flex-col items-center border px-3 py-2.5 text-center transition-all cursor-pointer",
+                      radius.card,
                       !opt.enabled &&
                         "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-700",
                       opt.enabled &&
                         !isSelected &&
-                        "border-slate-200 bg-white text-slate-700 hover:border-emerald-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-emerald-500",
-                      isSelected &&
-                        "border-emerald-600 bg-emerald-600 text-white shadow-xs dark:border-emerald-500 dark:bg-emerald-500 dark:text-slate-950"
+                        "border-slate-200 bg-white text-slate-700 hover:border-slate-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200",
+                      isSelected && "shadow-xs"
                     )}
                   >
                     <span className="text-[11px] uppercase">{opt.weekdayShort}</span>
@@ -546,11 +612,21 @@ export function BookingFlow({
                           }}
                           data-testid={`slot-option-${slot.label}`}
                           aria-pressed={isSelected}
-                          className={cn(
-                            "rounded-lg border px-3 py-2 text-sm font-medium transition-all cursor-pointer",
+                          style={
                             isSelected
-                              ? "border-emerald-600 bg-emerald-600 text-white shadow-xs dark:border-emerald-500 dark:bg-emerald-500 dark:text-slate-950"
-                              : "border-slate-200 bg-white text-slate-800 hover:border-emerald-500 hover:bg-emerald-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-emerald-500 dark:hover:bg-emerald-950/40"
+                              ? {
+                                  backgroundColor: palette.primaryHex,
+                                  borderColor: palette.primaryHex,
+                                  color: palette.foregroundHex,
+                                }
+                              : undefined
+                          }
+                          className={cn(
+                            "border px-3 py-2 text-sm font-medium transition-all cursor-pointer",
+                            radius.button,
+                            isSelected
+                              ? "shadow-xs"
+                              : "border-slate-200 bg-white text-slate-800 hover:border-slate-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200"
                           )}
                         >
                           {slot.label}
@@ -737,7 +813,8 @@ export function BookingFlow({
                 type="submit"
                 variant="primary"
                 size="lg"
-                className="w-full"
+                className={cn("w-full text-white", radius.button)}
+                style={{ backgroundColor: palette.primaryHex }}
                 disabled={!selectedService || !selectedSlot || submitting}
                 data-testid="confirm-booking-button"
               >

@@ -19,12 +19,14 @@ import {
 } from "@/lib/webhooks";
 import {
   availabilityOverrideSchema,
+  brandingSchema,
   organizationSettingsSchema,
   serviceSchema,
   staffSchema,
   updateAvailabilitySchema,
   webhookSchema,
   type AvailabilityOverrideInput,
+  type BrandingInput,
   type ServiceInput,
   type StaffInput,
   type WebhookInput,
@@ -727,5 +729,43 @@ export async function deleteStaffAction(
   }
 
   revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+export async function updateBrandingAction(
+  organizationId: string,
+  orgSlug: string,
+  rawInput: BrandingInput
+): Promise<ActionResponse> {
+  const parsed = brandingSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Configuração de aparência inválida.",
+    };
+  }
+
+  if (!isSupabaseConfigured()) {
+    const state = getDemoState();
+    state.organization.theme_config = parsed.data;
+    revalidatePath("/dashboard");
+    revalidatePath(`/agendar/${state.organization.slug}`);
+    revalidatePath(`/embed/${state.organization.slug}`);
+    return { ok: true };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("organizations")
+    .update({ theme_config: parsed.data })
+    .eq("id", organizationId);
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath(`/agendar/${orgSlug}`);
+  revalidatePath(`/embed/${orgSlug}`);
   return { ok: true };
 }

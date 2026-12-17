@@ -4,6 +4,7 @@ import { TZDate } from "@date-fns/tz";
 import { addDays, format } from "date-fns";
 import { CalendarCheck, Globe, ShieldCheck } from "lucide-react";
 import { getBusySlotsForOrg, getPublicOrganizationBySlug } from "@/lib/queries";
+import { getBrandPalette, normalizeThemeConfig } from "@/lib/branding";
 import { getDayUtcRange } from "@/lib/slots";
 import { BookingFlow } from "@/components/booking-flow";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -50,30 +51,57 @@ export default async function PublicBookingPage({ params }: PageProps) {
 
   const { from, to } = getDayUtcRange(initialDateStr, organization.timezone);
   const initialBusySlots = await getBusySlotsForOrg(slug, from, to);
+  const brand = normalizeThemeConfig(organization.theme_config);
+  const palette = getBrandPalette(brand);
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <Link
-            href="/"
-            className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white"
+            href={brand.hidePoweredBy ? `/agendar/${organization.slug}` : "/"}
+            className="flex items-center gap-2.5 font-semibold text-slate-900 dark:text-white"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">
-              <CalendarCheck className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <span>AgendaFlow</span>
+            {brand.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={brand.logoUrl}
+                alt={organization.name}
+                className="h-8 w-8 rounded-lg object-cover"
+              />
+            ) : (
+              <span
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-white"
+                style={{ backgroundColor: palette.primaryHex }}
+              >
+                <CalendarCheck className="h-4 w-4" aria-hidden="true" />
+              </span>
+            )}
+            <span>{brand.hidePoweredBy ? organization.name : "AgendaFlow"}</span>
           </Link>
 
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="hidden gap-1.5 sm:inline-flex">
-              <Globe className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <Globe
+                className="h-3.5 w-3.5"
+                style={{ color: palette.primaryHex }}
+                aria-hidden="true"
+              />
               Fuso: {organization.timezone}
             </Badge>
             <ThemeToggle />
           </div>
         </div>
       </header>
+
+      {brand.coverBannerText && (
+        <div
+          className="px-4 py-2 text-center text-xs font-medium text-white sm:text-sm"
+          style={{ backgroundColor: palette.primaryHex }}
+        >
+          {brand.coverBannerText}
+        </div>
+      )}
 
       <main id="main-content" className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="mb-8">

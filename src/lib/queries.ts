@@ -1,3 +1,4 @@
+import { normalizeThemeConfig } from "@/lib/branding";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -42,6 +43,7 @@ export async function getPublicOrganizationBySlug(
   const parsed = data as PublicOrganization;
   return {
     ...parsed,
+    theme_config: normalizeThemeConfig(parsed.theme_config),
     services: (parsed.services ?? []).map((s) => ({
       ...s,
       buffer_minutes: s.buffer_minutes ?? 0,
@@ -293,7 +295,10 @@ export async function getDashboardData(): Promise<DashboardData | null> {
   return {
     mode: "supabase",
     userEmail: user.email ?? "",
-    organization: org as Organization,
+    organization: {
+      ...(org as Organization),
+      theme_config: normalizeThemeConfig((org as Organization).theme_config),
+    },
     staffMembers: (staffRes.data ?? []) as StaffMember[],
     services: ((servicesRes.data ?? []) as Service[]).map((s) => ({
       ...s,

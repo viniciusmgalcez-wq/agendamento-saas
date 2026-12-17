@@ -227,3 +227,34 @@ export const staffSchema = z.object({
 });
 
 export type StaffInput = z.infer<typeof staffSchema>;
+
+export const brandingSchema = z.object({
+  accentColor: z.enum([
+    "emerald",
+    "blue",
+    "indigo",
+    "violet",
+    "rose",
+    "amber",
+    "slate",
+  ]),
+  logoUrl: z
+    .string()
+    .trim()
+    .max(300, "URL da logo muito longa")
+    .refine(
+      (u) => u === "" || /^https:\/\/.+/i.test(u),
+      "A logo deve ser uma URL HTTPS válida (https://...)"
+    )
+    .default(""),
+  coverBannerText: z
+    .string()
+    .trim()
+    .max(160, "Banner deve ter no máximo 160 caracteres")
+    .default(""),
+  defaultTheme: z.enum(["system", "light", "dark"]).default("system"),
+  borderRadius: z.enum(["sharp", "rounded", "pill"]).default("rounded"),
+  hidePoweredBy: z.boolean().default(false),
+});
+
+export type BrandingInput = z.infer<typeof brandingSchema>;

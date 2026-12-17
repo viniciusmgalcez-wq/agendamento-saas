@@ -1,4 +1,22 @@
 export type PlanType = "free" | "pro";
+export type BrandAccentColor =
+  | "emerald"
+  | "blue"
+  | "indigo"
+  | "violet"
+  | "rose"
+  | "amber"
+  | "slate";
+export type BrandBorderRadius = "sharp" | "rounded" | "pill";
+
+export interface OrganizationThemeConfig {
+  accentColor: BrandAccentColor;
+  logoUrl: string;
+  coverBannerText: string;
+  defaultTheme: "system" | "light" | "dark";
+  borderRadius: BrandBorderRadius;
+  hidePoweredBy: boolean;
+}
 export type AppointmentStatus =
   | "pending_payment"
   | "confirmed"
@@ -29,6 +47,7 @@ export interface Organization {
   description: string | null;
   timezone: string;
   plan: PlanType;
+  theme_config?: OrganizationThemeConfig;
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
   created_at: string;
@@ -125,6 +144,7 @@ export interface PublicOrganization {
   slug: string;
   description: string | null;
   timezone: string;
+  theme_config?: OrganizationThemeConfig;
   services: PublicService[];
   availability_rules: AvailabilityRule[];
   availability_overrides: AvailabilityOverride[];
