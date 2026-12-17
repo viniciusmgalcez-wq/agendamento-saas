@@ -571,9 +571,17 @@ function resetReminderCycle(apt: DemoAppointment): void {
 export function cancelDemoAppointmentByToken(token: string): boolean {
   const state = getDemoState();
   const apt = state.appointments.find(
-    (a) => a.cancellation_token === token && a.status === "confirmed"
+    (a) =>
+      a.cancellation_token === token &&
+      (a.status === "confirmed" || a.status === "pending_payment")
   );
   if (!apt) return false;
+  // Paridade T-03: cancelar um agendamento com sinal pago (payment intent
+  // simulado, ainda não reembolsado) marca refunded_at com data simulada —
+  // sem chamadas externas (RNF-04). O reembolso demo é sempre integral.
+  if (apt.stripe_payment_intent_id && !apt.refunded_at) {
+    apt.refunded_at = new Date().toISOString();
+  }
   apt.status = "cancelled";
   resetReminderCycle(apt);
   state.appointmentEvents.unshift({

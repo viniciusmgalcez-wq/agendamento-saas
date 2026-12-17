@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { getAppUrl, isStripeConfigured, isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
-import { getStripeClient } from "@/lib/stripe";
+import { getStripeClient, refundDeposit } from "@/lib/stripe";
 import {
   anonymizeDemoAppointmentByToken,
   cancelDemoAppointmentByToken,
@@ -342,6 +342,32 @@ export async function cancelBookingByTokenAction(
     };
   }
 
+  // RF-01/DT-04: cancelamento confirmado com sinal pago dispara o reembolso
+  // INTEGRAL automático (uma única vez — RNF-02). A RPC só cancela
+  // status='confirmed', então agendamentos 'completed' nunca chegam aqui
+  // (RF-02). RNF-05: falha do refund NÃO quebra nem reverte o cancelamento —
+  // apenas log; refundDeposit mantém estado para reprocesso manual.
+  try {
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    const admin = createAdminClient();
+    const { data: payRow } = await admin
+      .from("appointments")
+      .select("id, status, stripe_payment_intent_id, refunded_at")
+      .eq("cancellation_token", token)
+      .maybeSingle();
+
+    if (payRow?.stripe_payment_intent_id && !payRow.refunded_at) {
+      const refund = await refundDeposit(payRow);
+      if (!refund.ok && refund.reason !== "already_refunded") {
+        console.error(
+          "[Refund deposit] reembolso pendente de reprocesso manual:",
+          refund.reason
+        );
+      }
+    }
+  } catch (refundErr) {
+    console.error("[Refund deposit] skipped:", refundErr);
+  }
   // Trigger FIFO waitlist notification if an opening was created
   if (beforeCancel) {
     const info = beforeCancel as {
