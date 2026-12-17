@@ -19,13 +19,30 @@ import type {
   WebhookDelivery,
 } from "@/types/database";
 
+/**
+ * Demo-mode parity with migration 12
+ * (20261216000012_reminder_2h_and_attendance.sql): reminder idempotency
+ * windows, customer attendance confirmation and the organization-level
+ * reminder toggle. Declared as local intersections so the demo store stays
+ * type-compatible whether or not the shared types already declare them.
+ */
+interface ReminderTrackingFields {
+  reminder_24h_sent_at: string | null;
+  reminder_2h_sent_at: string | null;
+  customer_confirmed_at: string | null;
+}
+
+type DemoAppointment = Appointment & ReminderTrackingFields;
+
+type DemoOrganization = Organization & { reminders_enabled: boolean };
+
 interface DemoState {
-  organization: Organization;
+  organization: DemoOrganization;
   staffMembers: StaffMember[];
   services: Service[];
   availabilityRules: AvailabilityRule[];
   availabilityOverrides: AvailabilityOverride[];
-  appointments: Appointment[];
+  appointments: DemoAppointment[];
   appointmentEvents: AppointmentEvent[];
   waitlistEntries: WaitlistEntry[];
   webhooks: OrganizationWebhook[];
@@ -70,6 +87,7 @@ function createInitialDemoState(): DemoState {
         "Atendimento personalizado em nutrição clínica, avaliação metabólica e acompanhamento esportivo.",
       timezone: "America/Sao_Paulo",
       plan: "pro",
+      reminders_enabled: true,
       theme_config: {
         accentColor: "emerald",
         fontFamily: "inter",
@@ -177,6 +195,9 @@ function createInitialDemoState(): DemoState {
         customer_email: "lucas.ferreira@example.com",
         customer_phone: "(11) 98888-1234",
         notes: "Primeira avaliação nutricional",
+        reminder_24h_sent_at: null,
+        reminder_2h_sent_at: null,
+        customer_confirmed_at: null,
         starts_at: sampleStart1.toISOString(),
         ends_at: addMinutes(sampleStart1, 75).toISOString(),
         status: "confirmed",
@@ -193,6 +214,9 @@ function createInitialDemoState(): DemoState {
         customer_email: "mariana.costa@example.com",
         customer_phone: "(11) 97777-5678",
         notes: "Trazer exames de sangue",
+        reminder_24h_sent_at: null,
+        reminder_2h_sent_at: null,
+        customer_confirmed_at: null,
         starts_at: sampleStart2.toISOString(),
         ends_at: addMinutes(sampleStart2, 30).toISOString(),
         status: "confirmed",
@@ -209,6 +233,9 @@ function createInitialDemoState(): DemoState {
         customer_email: "rafael.mendes@example.com",
         customer_phone: "(21) 99123-4567",
         notes: "Revisão de suplementação",
+        reminder_24h_sent_at: null,
+        reminder_2h_sent_at: null,
+        customer_confirmed_at: null,
         starts_at: sampleStart3.toISOString(),
         ends_at: addMinutes(sampleStart3, 55).toISOString(),
         status: "completed",
@@ -429,7 +456,7 @@ export function createDemoAppointment(input: {
     };
   }
 
-  const appointment: Appointment = {
+  const appointment: DemoAppointment = {
     id: crypto.randomUUID(),
     cancellation_token: crypto.randomUUID(),
     organization_id: state.organization.id,
@@ -445,6 +472,9 @@ export function createDemoAppointment(input: {
     starts_at: startDate.toISOString(),
     ends_at: endDate.toISOString(),
     status: "confirmed",
+    reminder_24h_sent_at: null,
+    reminder_2h_sent_at: null,
+    customer_confirmed_at: null,
     created_at: new Date().toISOString(),
   };
 
@@ -520,6 +550,16 @@ export function getDemoAppointmentByToken(
   };
 }
 
+/**
+ * Migration-12 parity: a successful cancel or reschedule restarts the
+ * reminder cycle and drops any attendance confirmation.
+ */
+function resetReminderCycle(apt: DemoAppointment): void {
+  apt.reminder_24h_sent_at = null;
+  apt.reminder_2h_sent_at = null;
+  apt.customer_confirmed_at = null;
+}
+
 export function cancelDemoAppointmentByToken(token: string): boolean {
   const state = getDemoState();
   const apt = state.appointments.find(
@@ -527,6 +567,7 @@ export function cancelDemoAppointmentByToken(token: string): boolean {
   );
   if (!apt) return false;
   apt.status = "cancelled";
+  resetReminderCycle(apt);
   state.appointmentEvents.unshift({
     id: crypto.randomUUID(),
     appointment_id: apt.id,
@@ -584,6 +625,7 @@ export function rescheduleDemoAppointmentByToken(
   const previousStartsAt = apt.starts_at;
   apt.starts_at = newStart.toISOString();
   apt.ends_at = newEnd.toISOString();
+  resetReminderCycle(apt);
 
   state.appointmentEvents.unshift({
     id: crypto.randomUUID(),
@@ -601,6 +643,25 @@ export function rescheduleDemoAppointmentByToken(
 
   return { ok: true, starts_at: apt.starts_at, ends_at: apt.ends_at };
 }
+
+/**
+ * Migration-12 parity with `confirm_appointment_attendance`: marks the
+ * customer's attendance confirmation for a confirmed appointment. Idempotent —
+ * the first timestamp is preserved on repeated calls. Returns the updated
+ * appointment, or null when the token does not match a confirmed appointment.
+ */
+export function confirmDemoAttendanceByToken(token: string): DemoAppointment | null {
+  const state = getDemoState();
+  const apt = state.appointments.find(
+    (a) => a.cancellation_token === token && a.status === "confirmed"
+  );
+  if (!apt) return null;
+  apt.customer_confirmed_at = apt.customer_confirmed_at ?? new Date().toISOString();
+  return apt;
+}
+
+/** Alias kept for callers that mirror the `confirmAttendance(token)` action. */
+export const confirmAttendance = confirmDemoAttendanceByToken;
 
 export function joinDemoWaitlist(input: {
   orgSlug: string;
