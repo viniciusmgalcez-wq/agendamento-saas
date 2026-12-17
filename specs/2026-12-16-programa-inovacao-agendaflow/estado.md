@@ -1,8 +1,8 @@
 Feature: programa-inovacao-agendaflow
-Fase atual: Fase 1 CONCLUÍDA (fases 1-8 fechadas) — próxima: Fase 2 (Stripe) ou orientação do usuário
+Fase atual: Fase 2 (Pagamento online Stripe) — fase 4-6/8 (tasks aprovadas, implementação autorizada pelo usuário)
 Última atualização: 2026-12-17
-Próximo passo: iniciar Fase 2 do programa (Pagamento online Stripe) — herda brief do programa; ou aguardar usuário
-Bloqueios: —
+Próximo passo: wf-implement — T-01 primeiro (migration 16 + tipos), depois T-02 ∥ T-03
+Bloqueios: — (plan e tasks aprovados pelo usuário em 2026-12-17)
 Riscos aceitos: F2 (job horário cron-job.org a configurar pelo usuário — README), F5 (sem retry), F6 (cast sem índice), F7 (GET mutante, DT-03)
 Retro: fast-forward puxou commit de outra sessão — validar commits esperados antes de mergear; E2E do cron agora existe; Vercel não auto-deploya push (usar `npx vercel deploy --prod` ou religar integração Git)
 Obs: produção atual (fptgcxv2y) inclui Fase 1 + feature sidebar do usuário (5dc4c22); main 26f679e difere só em specs de teste
