@@ -95,7 +95,7 @@ export function StaffPanel({
               Nenhum profissional cadastrado. Sem equipe, a organização opera como agenda única.
             </p>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {staffMembers.map((st) => (
                 <div
                   key={st.id}
@@ -103,12 +103,12 @@ export function StaffPanel({
                 >
                   <div>
                     <div className="flex items-center gap-2">
-                      <p className="font-medium text-slate-900">{st.name}</p>
+                      <p className="font-medium text-slate-900 dark:text-slate-100">{st.name}</p>
                       <Badge variant={st.active ? "success" : "secondary"}>
                         {st.active ? "Ativo" : "Inativo"}
                       </Badge>
                     </div>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       {st.role_title || "Profissional"}
                       {st.email ? ` · ${st.email}` : ""}
                     </p>

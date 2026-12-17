@@ -72,7 +72,7 @@ export function AuditTimeline({
             Nenhum evento registrado ainda.
           </p>
         ) : (
-          <ol className="relative space-y-5 border-l border-slate-200 pl-6">
+          <ol className="relative space-y-5 border-l border-slate-200 pl-6 dark:border-slate-800">
             {events.map((ev) => {
               const meta = EVENT_META[ev.event_type] ?? EVENT_META.created;
               const Icon = meta.icon;
@@ -91,7 +91,7 @@ export function AuditTimeline({
 
               return (
                 <li key={ev.id} className="relative">
-                  <span className="absolute -left-[33px] top-0.5 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700">
+                  <span className="absolute -left-[33px] top-0.5 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
                     <Icon className="h-3.5 w-3.5" />
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
@@ -107,7 +107,7 @@ export function AuditTimeline({
                       {formatInTimezone(ev.created_at, timezone)}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm text-slate-700">
+                  <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">
                     <strong>{customerName}</strong>
                     {ev.event_type === "rescheduled" && prevStarts && newStarts && (
                       <>

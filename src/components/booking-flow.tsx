@@ -272,50 +272,53 @@ export function BookingFlow({
 
   if (confirmedBooking) {
     return (
-      <Card className="mx-auto max-w-xl border-emerald-200" data-testid="booking-confirmation">
+      <Card
+        className="mx-auto max-w-xl border-emerald-200 dark:border-emerald-900"
+        data-testid="booking-confirmation"
+      >
         <CardHeader className="text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-            <CheckCircle2 className="h-7 w-7" />
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+            <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
           </div>
-          <CardTitle className="text-2xl text-slate-950">
+          <CardTitle className="text-2xl text-slate-950 dark:text-white">
             Agendamento confirmado!
           </CardTitle>
           <CardDescription>
             Enviamos os detalhes para{" "}
-            <span className="font-medium text-slate-900">
+            <span className="font-medium text-slate-900 dark:text-slate-100">
               {confirmedBooking.customerEmail}
             </span>
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm space-y-2">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Profissional / Local</span>
-              <span className="font-medium text-slate-900">{organization.name}</span>
+          <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-800 dark:bg-slate-950">
+            <div className="flex justify-between gap-3">
+              <span className="text-slate-500 dark:text-slate-400">Profissional / Local</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100">{organization.name}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Serviço</span>
-              <span className="font-medium text-slate-900">
+            <div className="flex justify-between gap-3">
+              <span className="text-slate-500 dark:text-slate-400">Serviço</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100">
                 {confirmedBooking.serviceName}
               </span>
             </div>
             {confirmedBooking.staffName && (
-              <div className="flex justify-between">
-                <span className="text-slate-500">Profissional</span>
-                <span className="font-medium text-slate-900">
+              <div className="flex justify-between gap-3">
+                <span className="text-slate-500 dark:text-slate-400">Profissional</span>
+                <span className="font-medium text-slate-900 dark:text-slate-100">
                   {confirmedBooking.staffName}
                 </span>
               </div>
             )}
-            <div className="flex justify-between">
-              <span className="text-slate-500">Data e horário</span>
-              <span className="font-medium text-emerald-700">
+            <div className="flex justify-between gap-3">
+              <span className="text-slate-500 dark:text-slate-400">Data e horário</span>
+              <span className="font-medium text-emerald-700 dark:text-emerald-400">
                 {formatInTimezone(confirmedBooking.startsAtUtc, organization.timezone)}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Cliente</span>
-              <span className="font-medium text-slate-900">
+            <div className="flex justify-between gap-3">
+              <span className="text-slate-500 dark:text-slate-400">Cliente</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100">
                 {confirmedBooking.customerName}
               </span>
             </div>
@@ -361,7 +364,7 @@ export function BookingFlow({
   return (
     <div className="grid gap-6 lg:grid-cols-12">
       {/* Left column: Services + Date + Slots */}
-      <div className="space-y-6 lg:col-span-7">
+      <div className="min-w-0 space-y-6 lg:col-span-7">
         {/* Step 1: Service */}
         <Card>
           <CardHeader>
@@ -438,18 +441,19 @@ export function BookingFlow({
           <CardContent className="space-y-5">
             {organization.staff_members && organization.staff_members.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs font-medium text-slate-600">
+                <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
                   Profissional (opcional)
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
+                    aria-pressed={selectedStaffId === ""}
                     onClick={() => handleStaffChange("")}
                     className={cn(
                       "rounded-lg border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer",
                       selectedStaffId === ""
-                        ? "border-emerald-600 bg-emerald-600 text-white"
-                        : "border-slate-200 bg-white text-slate-700 hover:border-emerald-400"
+                        ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-slate-950"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-emerald-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-emerald-500"
                     )}
                   >
                     Qualquer disponível (Round-Robin)
@@ -458,12 +462,13 @@ export function BookingFlow({
                     <button
                       key={st.id}
                       type="button"
+                      aria-pressed={selectedStaffId === st.id}
                       onClick={() => handleStaffChange(st.id)}
                       className={cn(
                         "rounded-lg border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer",
                         selectedStaffId === st.id
-                          ? "border-emerald-600 bg-emerald-600 text-white"
-                          : "border-slate-200 bg-white text-slate-700 hover:border-emerald-400"
+                          ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-slate-950"
+                          : "border-slate-200 bg-white text-slate-700 hover:border-emerald-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-emerald-500"
                       )}
                     >
                       {st.name}
@@ -473,7 +478,7 @@ export function BookingFlow({
                 </div>
               </div>
             )}
-            <div className="flex gap-2 overflow-x-auto pb-2">
+            <div className="flex max-w-full gap-2 overflow-x-auto pb-2">
               {dateOptions.map((opt) => {
                 const isSelected = selectedDateStr === opt.dateStr;
                 return (
@@ -512,8 +517,8 @@ export function BookingFlow({
                   Consultando horários livres...
                 </div>
               ) : availableSlots.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center space-y-3">
-                  <p className="text-sm text-slate-500">
+                <div className="space-y-3 rounded-lg border border-dashed border-slate-200 p-6 text-center dark:border-slate-800">
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
                     Nenhum horário disponível para esta data.
                   </p>
                   <Button
@@ -566,9 +571,9 @@ export function BookingFlow({
               )}
 
               {showWaitlistForm && selectedService && (
-                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/50 p-4 space-y-3">
+                <div className="mt-4 space-y-3 rounded-xl border border-amber-200 bg-amber-50/50 p-4 dark:border-amber-900 dark:bg-amber-950/40">
                   <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold text-slate-900">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                       Lista de Espera — {selectedDateStr.split("-").reverse().join("/")}
                     </p>
                     <button
@@ -620,7 +625,7 @@ export function BookingFlow({
       </div>
 
       {/* Right column: Step 3 Customer Details & Summary */}
-      <div className="lg:col-span-5">
+      <div className="min-w-0 lg:col-span-5">
         <Card className="sticky top-6">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">

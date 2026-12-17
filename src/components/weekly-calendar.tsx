@@ -161,11 +161,11 @@ export function WeeklyCalendar({
                       className={cn(
                         "w-full rounded-lg border p-2 text-left text-xs transition-all cursor-pointer",
                         apt.status === "confirmed" &&
-                          "border-emerald-200 bg-emerald-50 text-emerald-950 hover:border-emerald-400",
+                          "border-emerald-200 bg-emerald-50 text-emerald-950 hover:border-emerald-400 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:border-emerald-600",
                         apt.status === "completed" &&
-                          "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300",
+                          "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-700",
                         apt.status === "cancelled" &&
-                          "border-red-100 bg-red-50/60 text-red-700 line-through opacity-75"
+                          "border-red-100 bg-red-50/60 text-red-700 line-through opacity-75 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
                       )}
                     >
                       <div className="flex items-center gap-1 font-semibold">
@@ -195,7 +195,7 @@ export function WeeklyCalendar({
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-slate-900">
+                <span className="font-semibold text-slate-900 dark:text-slate-100">
                   {selectedApt.customer_name}
                 </span>
                 <Badge
@@ -214,13 +214,13 @@ export function WeeklyCalendar({
                     : "Cancelado"}
                 </Badge>
               </div>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-slate-600 dark:text-slate-300">
                 {selectedApt.service_name} ·{" "}
                 <strong>
                   {formatInTimezone(selectedApt.starts_at, timezone)}
                 </strong>
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {selectedApt.customer_email}
                 {selectedApt.customer_phone ? ` · ${selectedApt.customer_phone}` : ""}
                 {selectedApt.notes ? ` · "${selectedApt.notes}"` : ""}

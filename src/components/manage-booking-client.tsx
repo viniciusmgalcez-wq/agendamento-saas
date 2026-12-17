@@ -262,39 +262,39 @@ export function ManageBookingClient({
       </CardHeader>
 
       <CardContent className="space-y-5">
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm space-y-2.5">
+        <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-800 dark:bg-slate-950">
           <div className="flex justify-between gap-4">
-            <span className="text-slate-500">Serviço</span>
-            <span className="font-medium text-slate-900">
+            <span className="text-slate-500 dark:text-slate-400">Serviço</span>
+            <span className="font-medium text-slate-900 dark:text-slate-100">
               {appointment.service_name} ({appointment.duration_minutes} min)
             </span>
           </div>
           <div className="flex justify-between gap-4">
-            <span className="text-slate-500">Valor</span>
-            <span className="font-medium text-slate-900">
+            <span className="text-slate-500 dark:text-slate-400">Valor</span>
+            <span className="font-medium text-slate-900 dark:text-slate-100">
               {appointment.price_cents === 0
                 ? "Gratuito"
                 : formatCurrency(appointment.price_cents)}
             </span>
           </div>
           <div className="flex justify-between gap-4">
-            <span className="text-slate-500">Data e horário</span>
-            <span className="font-semibold text-emerald-700" data-testid="booking-datetime">
+            <span className="text-slate-500 dark:text-slate-400">Data e horário</span>
+            <span className="font-semibold text-emerald-700 dark:text-emerald-400" data-testid="booking-datetime">
               {formatInTimezone(startsAt, appointment.organization_timezone)}
             </span>
           </div>
           <div className="flex justify-between gap-4">
-            <span className="text-slate-500">Fuso horário</span>
-            <span className="text-slate-700">
+            <span className="text-slate-500 dark:text-slate-400">Fuso horário</span>
+            <span className="text-slate-700 dark:text-slate-300">
               {appointment.organization_timezone}
             </span>
           </div>
           <div className="flex justify-between gap-4">
-            <span className="text-slate-500">Cliente</span>
-            <span className="text-slate-900">{customerName}</span>
+            <span className="text-slate-500 dark:text-slate-400">Cliente</span>
+            <span className="text-slate-900 dark:text-slate-100">{customerName}</span>
           </div>
           {appointment.notes && (
-            <div className="border-t border-slate-200 pt-2 text-xs text-slate-600">
+            <div className="border-t border-slate-200 pt-2 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
               <strong>Observações:</strong> {appointment.notes}
             </div>
           )}
@@ -355,12 +355,12 @@ export function ManageBookingClient({
             </div>
 
             {showReschedule && organization && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-4">
-                <p className="text-sm font-semibold text-slate-900">
+              <div className="min-w-0 space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Escolha a nova data e horário
                 </p>
 
-                <div className="flex gap-2 overflow-x-auto pb-1">
+                <div className="flex max-w-full gap-2 overflow-x-auto pb-1">
                   {dateOptions.map((opt) => {
                     const isSelected = selectedDateStr === opt.dateStr;
                     return (
@@ -372,12 +372,12 @@ export function ManageBookingClient({
                         className={cn(
                           "flex min-w-[62px] flex-col items-center rounded-lg border px-2.5 py-2 text-center text-xs transition-all cursor-pointer",
                           !opt.enabled &&
-                            "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300",
+                            "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-700",
                           opt.enabled &&
                             !isSelected &&
-                            "border-slate-200 bg-white text-slate-700 hover:border-emerald-400",
+                            "border-slate-200 bg-white text-slate-700 hover:border-emerald-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-emerald-500",
                           isSelected &&
-                            "border-emerald-600 bg-emerald-600 text-white"
+                            "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-slate-950"
                         )}
                       >
                         <span className="uppercase text-[10px]">{opt.weekdayShort}</span>
@@ -410,8 +410,8 @@ export function ManageBookingClient({
                           className={cn(
                             "rounded-lg border px-2 py-1.5 text-xs font-medium cursor-pointer",
                             isSelected
-                              ? "border-emerald-600 bg-emerald-600 text-white"
-                              : "border-slate-200 bg-white text-slate-800 hover:border-emerald-500"
+                              ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-slate-950"
+                              : "border-slate-200 bg-white text-slate-800 hover:border-emerald-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-emerald-500"
                           )}
                         >
                           {slot.label}
@@ -436,7 +436,7 @@ export function ManageBookingClient({
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
               {status === "cancelled" ? (
                 <>
                   <XCircle className="h-4 w-4 text-red-600 shrink-0" />
@@ -462,7 +462,7 @@ export function ManageBookingClient({
         )}
 
         {/* LGPD Data Subject Rights (Art. 18) */}
-        <div className="border-t border-slate-200 pt-4 space-y-2.5">
+        <div className="space-y-2.5 border-t border-slate-200 pt-4 dark:border-slate-800">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
             Seus direitos — LGPD (Lei nº 13.709/2018)
           </p>

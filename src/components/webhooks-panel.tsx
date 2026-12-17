@@ -147,15 +147,15 @@ export function WebhooksPanel({
                 com n8n, Zapier ou seu backend.
               </p>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {webhooks.map((wh) => (
                   <div key={wh.id} className="space-y-2 py-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex min-w-0 items-center gap-2">
                         <Badge variant={wh.active ? "success" : "secondary"}>
                           {wh.active ? "Ativo" : "Pausado"}
                         </Badge>
-                        <span className="truncate text-sm font-medium text-slate-900">
+                        <span className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
                           {wh.url}
                         </span>
                       </div>
@@ -285,7 +285,7 @@ export function WebhooksPanel({
               Nenhuma entrega registrada ainda.
             </p>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {deliveries.map((d) => (
                 <div
                   key={d.id}
@@ -295,7 +295,7 @@ export function WebhooksPanel({
                     <Badge variant={d.success ? "success" : "destructive"}>
                       {d.response_status ?? "ERR"}
                     </Badge>
-                    <code className="text-xs font-medium text-slate-800">
+                    <code className="text-xs font-medium text-slate-800 dark:text-slate-200">
                       {d.event_type}
                     </code>
                   </div>
