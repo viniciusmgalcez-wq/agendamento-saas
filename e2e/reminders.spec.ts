@@ -46,22 +46,19 @@ test.describe("Fase 1 — Lembretes anti-no-show e confirmação em 1 clique", (
     await expect(page.getByTestId("attendance-failed-banner")).toBeVisible();
   });
 
-  test("endpoint do cron de lembretes responde conforme o ambiente", async ({
+  test("endpoint do cron de lembretes exige segredo quando configurado", async ({
     request,
   }) => {
-    // Em produção CRON_SECRET está configurado e a chamada sem o header
-    // Authorization deve ser rejeitada com 401. Em modo local, sem o env,
-    // o endpoint responde diretamente com JSON ok:true.
-    const res = await request.get("/api/cron/reminders");
+    // Com CRON_SECRET configurado no ambiente de execução, a chamada sem o
+    // header Authorization DEVE ser rejeitada com 401 (regressão de auth).
+    // Sem o secret no ambiente, o endpoint responde com JSON ok (fail-open
+    // documentado) — o teste pula, pois não há proteção a verificar.
+    test.skip(
+      !process.env.E2E_CRON_SECRET,
+      "E2E_CRON_SECRET não definido — nada a verificar de proteção"
+    );
 
-    if (res.status() === 401) {
-      expect(res.status()).toBe(401);
-    } else {
-      expect(res.ok()).toBeTruthy();
-      const body = await res.json();
-      expect(body.ok).toBe(true);
-      expect(typeof body.sent).toBe("number");
-      expect(typeof body.failed).toBe("number");
-    }
+    const res = await request.get("/api/cron/reminders");
+    expect(res.status()).toBe(401);
   });
 });

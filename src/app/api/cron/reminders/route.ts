@@ -29,6 +29,12 @@ export async function GET(request: Request) {
     if (authHeader !== `Bearer ${cronSecret}`) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+  } else if (process.env.NODE_ENV === "production") {
+    // Fail-open sem segredo é uma configuração perigosa em produção: qualquer
+    // um poderia disparar o envio em massa. Alerta alto para correção imediata.
+    console.error(
+      "[cron/reminders] CRON_SECRET ausente em produção — endpoint exposto sem autenticação. Configure a variável de ambiente imediatamente."
+    );
   }
 
   if (!isSupabaseConfigured()) {
