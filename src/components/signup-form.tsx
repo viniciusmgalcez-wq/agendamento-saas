@@ -49,10 +49,10 @@ export function SignupForm() {
 
       <div className="relative">
         <div className="absolute inset-0 flex items-center">
-          <span className="w-full border-t border-slate-200 dark:border-slate-800" />
+          <span className="w-full border-t border-[var(--border-subtle)]" />
         </div>
         <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-white px-2 text-slate-400 dark:bg-slate-900 dark:text-slate-500">
+          <span className="bg-[var(--surface-card)] px-2 text-[var(--text-muted)]">
             ou cadastre com e-mail
           </span>
         </div>
@@ -76,7 +76,7 @@ export function SignupForm() {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="slug">Link público (/agendar/...) *</Label>
+        <Label htmlFor="slug">Endereço da sua página (/agendar/...) *</Label>
         <Input id="slug" placeholder="studio-dra-ana" {...register("slug")} />
         {errors.slug && (
           <p className="text-xs text-red-600">{errors.slug.message}</p>
@@ -88,7 +88,7 @@ export function SignupForm() {
         <select
           id="timezone"
           {...register("timezone")}
-          className="flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+          className="flex h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-input)] px-3 text-sm text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
         >
           {TIMEZONES.map((tz) => (
             <option key={tz.value} value={tz.value}>
@@ -139,9 +139,9 @@ export function SignupForm() {
         Criar conta e agenda
       </Button>
 
-      <p className="text-center text-xs text-slate-500">
+      <p className="text-center text-xs text-[var(--text-muted)]">
         Já tem conta?{" "}
-        <Link href="/login" className="font-medium text-emerald-700 hover:underline">
+        <Link href="/login" className="font-semibold text-[var(--brand-primary)] hover:underline">
           Entrar
         </Link>
       </p>

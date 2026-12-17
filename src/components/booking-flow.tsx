@@ -359,7 +359,7 @@ export function BookingFlow({
             >
               <Button variant="primary" className="w-full">
                 <CalendarPlus className="h-4 w-4" />
-                Baixar convite (.ics)
+                Adicionar à minha agenda
               </Button>
             </a>
             <Link
@@ -536,7 +536,7 @@ export function BookingFlow({
                         "border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--brand-primary)]"
                     )}
                   >
-                    Qualquer disponível (Round-Robin)
+                    Qualquer profissional disponível
                   </button>
                   {organization.staff_members.map((st) => (
                     <button

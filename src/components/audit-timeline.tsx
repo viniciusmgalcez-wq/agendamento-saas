@@ -58,11 +58,11 @@ export function AuditTimeline({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <History className="h-5 w-5 text-emerald-600" />
-          Histórico de Eventos (Audit Log)
+          <History className="h-5 w-5 text-[var(--brand-primary)]" />
+          Histórico de Atividades
         </CardTitle>
         <CardDescription>
-          Rastreabilidade automática via trigger PostgreSQL para criações,
+          Veja tudo o que aconteceu na sua agenda: novos agendamentos,
           reagendamentos e cancelamentos.
         </CardDescription>
       </CardHeader>

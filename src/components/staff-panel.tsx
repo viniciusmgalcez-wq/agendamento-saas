@@ -51,7 +51,7 @@ export function StaffPanel({
       setEmail("");
       onFeedback({
         type: "ok",
-        text: "Profissional adicionado à equipe (Round-Robin atualizado).",
+        text: "Profissional adicionado à equipe com sucesso.",
       });
     });
   };
@@ -85,8 +85,8 @@ export function StaffPanel({
             Equipe de Profissionais
           </CardTitle>
           <CardDescription>
-            A constraint GiST permite agendamentos paralelos para profissionais diferentes
-            e distribui reservas automaticamente via Round-Robin.
+            Cadastre seus profissionais para permitir atendimentos no mesmo horário e
+            dividir novos clientes automaticamente entre quem estiver livre.
           </CardDescription>
         </CardHeader>
         <CardContent>

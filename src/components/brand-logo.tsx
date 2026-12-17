@@ -83,7 +83,7 @@ export function BrandMark({
 }
 
 export function BrandWordmark({
-  subtitle = "Scheduling OS",
+  subtitle = "Agendamento Online",
   className,
 }: {
   subtitle?: string | null;

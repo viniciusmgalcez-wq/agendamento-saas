@@ -68,22 +68,21 @@ export function LoginForm({ demoMode }: { demoMode: boolean }) {
         Entrar como Demo (1 clique)
       </Button>
 
-      <GoogleAuthButton label="Continuar com Google (SSO / OAuth 2.0)" />
+      <GoogleAuthButton label="Continuar com Google" />
 
       {demoMode && (
         <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300">
-          Modo Demo local ativo (sem variáveis do Supabase). Você pode testar o painel
-          completo imediatamente.
+          Modo de demonstração ativo. Você pode explorar todas as telas agora mesmo.
         </p>
       )}
 
       <div className="relative">
         <div className="absolute inset-0 flex items-center">
-          <span className="w-full border-t border-slate-200 dark:border-slate-800" />
+          <span className="w-full border-t border-[var(--border-subtle)]" />
         </div>
         <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-white px-2 text-slate-400 dark:bg-slate-900 dark:text-slate-500">
-            ou use sua conta
+          <span className="bg-[var(--surface-card)] px-2 text-[var(--text-muted)]">
+            ou entre com e-mail e senha
           </span>
         </div>
       </div>
@@ -137,9 +136,9 @@ export function LoginForm({ demoMode }: { demoMode: boolean }) {
           Entrar
         </Button>
 
-        <p className="pt-1 text-center text-xs text-slate-500">
+        <p className="pt-1 text-center text-xs text-[var(--text-muted)]">
           Ainda não tem conta?{" "}
-          <Link href="/signup" className="font-medium text-emerald-700 hover:underline">
+          <Link href="/signup" className="font-semibold text-[var(--brand-primary)] hover:underline">
             Criar agenda grátis
           </Link>
         </p>

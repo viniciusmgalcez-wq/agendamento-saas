@@ -257,7 +257,7 @@ export function ManageBookingClient({
           </Badge>
         </div>
         <CardDescription>
-          Gerenciamento seguro da sua reserva (reagendamento atômico protegido por GiST)
+          Aqui você pode confirmar os detalhes, remarcar ou cancelar seu horário
         </CardDescription>
       </CardHeader>
 
@@ -322,7 +322,7 @@ export function ManageBookingClient({
               >
                 <Button variant="primary" className="w-full">
                   <CalendarPlus className="h-4 w-4" />
-                  Calendário (.ics)
+                  Adicionar à minha agenda
                 </Button>
               </a>
 
@@ -461,10 +461,10 @@ export function ManageBookingClient({
           </div>
         )}
 
-        {/* LGPD Data Subject Rights (Art. 18) */}
-        <div className="space-y-2.5 border-t border-slate-200 pt-4 dark:border-slate-800">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Seus direitos — LGPD (Lei nº 13.709/2018)
+        {/* Direitos de privacidade (LGPD) */}
+        <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+            Privacidade e seus dados (LGPD)
           </p>
           <div className="flex flex-wrap gap-2">
             <a
@@ -472,19 +472,19 @@ export function ManageBookingClient({
             >
               <Button size="sm" variant="outline">
                 <Download className="h-3.5 w-3.5" />
-                Exportar meus dados (JSON)
+                Baixar cópia dos meus dados
               </Button>
             </a>
             {!anonymized && (
               <Button
                 size="sm"
                 variant="ghost"
-                className="text-red-700 hover:bg-red-50 hover:text-red-800"
+                className="text-red-700 hover:bg-red-50 hover:text-red-800 dark:text-red-400 dark:hover:bg-red-950/60"
                 disabled={isPending}
                 onClick={handleAnonymize}
               >
                 <ShieldAlert className="h-3.5 w-3.5" />
-                Anonimizar meus dados pessoais
+                Apagar meus dados pessoais
               </Button>
             )}
           </div>

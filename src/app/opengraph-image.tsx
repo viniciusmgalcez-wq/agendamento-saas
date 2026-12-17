@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "AgendaFlow — Plataforma Corporativa de Agendamento Multi-tenant";
+export const alt = "AgendaFlow — Agendamento Online Simples e Seguro para Empresas";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -20,7 +20,6 @@ export default function OpenGraphImage() {
           fontFamily: "sans-serif",
         }}
       >
-        {/* Top bar: Brand mark + edition label */}
         <div
           style={{
             display: "flex",
@@ -68,7 +67,7 @@ export default function OpenGraphImage() {
                   color: "#94a3b8",
                 }}
               >
-                Scheduling OS
+                Agendamento Online
               </span>
             </div>
           </div>
@@ -84,22 +83,21 @@ export default function OpenGraphImage() {
               color: "#cbd5e1",
             }}
           >
-            Multi-tenant · LGPD · ISO 27001
+            Para Empresas · Seguro &amp; LGPD
           </div>
         </div>
 
-        {/* Editorial Headline */}
         <div style={{ display: "flex", flexDirection: "column", maxWidth: "920px" }}>
           <div
             style={{
-              fontSize: "62px",
+              fontSize: "60px",
               fontWeight: 700,
               lineHeight: 1.08,
               letterSpacing: "-0.035em",
               color: "#f8fafc",
             }}
           >
-            Agendamento corporativo com precisão bancária.
+            Sua agenda organizada, sem horários duplicados.
           </div>
           <div
             style={{
@@ -109,12 +107,11 @@ export default function OpenGraphImage() {
               color: "#cbd5e1",
             }}
           >
-            Isolamento RLS no PostgreSQL, zero double-booking (GiST), marca
-            White-Label com contraste WCAG AA e conformidade LGPD nativa.
+            Seus clientes agendam sozinhos pelo celular com as cores da sua
+            marca, lembretes automáticos e total proteção de dados.
           </div>
         </div>
 
-        {/* Bottom Swiss divider */}
         <div
           style={{
             display: "flex",
@@ -128,7 +125,7 @@ export default function OpenGraphImage() {
         >
           <span>agendamento-saas-eight.vercel.app</span>
           <span style={{ color: "#34d399", fontWeight: 600 }}>
-            0% Double-Booking · 100% RLS
+            Zero Conflitos · Sua Marca · Dados Protegidos
           </span>
         </div>
       </div>

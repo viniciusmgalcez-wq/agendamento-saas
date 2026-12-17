@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { CalendarCheck } from "lucide-react";
 import {
   getPublicAppointmentByToken,
   getPublicOrganizationBySlug,
 } from "@/lib/queries";
+import { BrandWordmark } from "@/components/brand-logo";
 import { ManageBookingClient } from "@/components/manage-booking-client";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -28,17 +28,11 @@ export default async function ManageAppointmentPage({
   const serverNowIso = new Date().toISOString();
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-      <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+    <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+      <header className="border-b border-[var(--border-subtle)] bg-[var(--surface-card)]">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <Link
-            href="/"
-            className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">
-              <CalendarCheck className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <span>AgendaFlow</span>
+          <Link href="/" aria-label="AgendaFlow — Página inicial">
+            <BrandWordmark subtitle={null} />
           </Link>
           <ThemeToggle />
         </div>

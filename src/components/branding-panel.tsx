@@ -104,7 +104,7 @@ export function BrandingPanel({
       }
       onFeedback({
         type: "ok",
-        text: "Tokens de marca e identidade visual salvos e aplicados em produção!",
+        text: "Aparência da sua página salva e atualizada com sucesso!",
       });
     });
   };
@@ -139,11 +139,11 @@ export function BrandingPanel({
                   style={{ color: "var(--brand-primary)" }}
                   aria-hidden="true"
                 />
-                Design Tokens &amp; Identidade Visual (White-Label)
+                Personalizar Aparência e Marca
               </CardTitle>
               <CardDescription>
-                Tokens calibrados para tema claro e escuro com contraste WCAG 2.1 AA/AAA
-                em <code className="text-xs">/agendar/{organizationSlug}</code>.
+                Escolha cores, tipo de letra, logotipo e avisos exibidos na sua
+                página <code className="text-xs">/agendar/{organizationSlug}</code>.
               </CardDescription>
             </div>
             <Button type="button" size="sm" variant="ghost" onClick={handleReset}>
@@ -157,10 +157,10 @@ export function BrandingPanel({
             {/* Accent Color Swatches (Dual Light + Dark preview) */}
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label>Paleta semântica da marca (Claro + Escuro)</Label>
+                <Label>Cor principal da sua marca</Label>
                 <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)]">
                   <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                  Claro {lightContrast}:1 · Escuro {darkContrast}:1 (WCAG AA)
+                  Leitura nítida no Claro e no Escuro
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -204,7 +204,7 @@ export function BrandingPanel({
             <div className="space-y-2.5">
               <Label className="flex items-center gap-1.5">
                 <Type className="h-3.5 w-3.5" aria-hidden="true" />
-                Tipografia do sistema (Design Token)
+                Estilo da letra
               </Label>
               <div className="grid grid-cols-2 gap-2.5">
                 {BRAND_FONTS.map((font) => {
@@ -237,7 +237,7 @@ export function BrandingPanel({
 
             {/* Border Radius Style */}
             <div className="space-y-2.5">
-              <Label>Geometria dos componentes</Label>
+              <Label>Formato dos botões e cartões</Label>
               <div className="grid grid-cols-3 gap-2.5">
                 {[
                   { id: "sharp" as BrandBorderRadius, label: "Corporativo", hint: "Cantos retos" },
@@ -272,7 +272,7 @@ export function BrandingPanel({
 
             {/* Logo URL */}
             <div className="space-y-1.5">
-              <Label htmlFor="brand-logo">URL da Logo da empresa (HTTPS, opcional)</Label>
+              <Label htmlFor="brand-logo">Link da logo da sua empresa (opcional)</Label>
               <Input
                 id="brand-logo"
                 type="url"
@@ -325,12 +325,12 @@ export function BrandingPanel({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium text-[var(--text-primary)]">
-                    Modo White-Label (ocultar marca AgendaFlow)
+                    Usar somente a minha marca (ocultar nome AgendaFlow)
                   </span>
                   <Badge variant="success">Pro</Badge>
                 </div>
                 <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                  Exibe apenas o nome e a logo da sua empresa na página pública e no widget embed.
+                  Mostra apenas o nome e a logo da sua empresa na página de agendamento e no seu site.
                 </p>
               </div>
             </label>
@@ -347,7 +347,7 @@ export function BrandingPanel({
               ) : (
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
               )}
-              Salvar tokens e aplicar em produção
+              Salvar aparência da página
             </Button>
           </form>
         </CardContent>
@@ -528,9 +528,9 @@ export function BrandingPanel({
             </div>
 
             <div className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-2 text-[11px] text-[var(--text-secondary)]">
-              <span>Contraste botão ({previewMode === "dark" ? "Escuro" : "Claro"}):</span>
-              <span className="font-mono font-bold text-[var(--text-primary)]">
-                {previewMode === "dark" ? darkContrast : lightContrast}:1 · WCAG AA ✓
+              <span>Legibilidade no tema {previewMode === "dark" ? "escuro" : "claro"}:</span>
+              <span className="font-semibold text-[var(--text-primary)]">
+                Aprovada ({previewMode === "dark" ? darkContrast : lightContrast}:1) ✓
               </span>
             </div>
           </CardContent>

@@ -109,18 +109,18 @@ export function ShareEmbedPanel({
       <Card className="lg:col-span-7">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Code2 className="h-5 w-5 text-emerald-600" />
-            Incorporar no seu site (Widget Embed)
+            <Code2 className="h-5 w-5 text-[var(--brand-primary)]" />
+            Colocar a agenda no seu site
           </CardTitle>
           <CardDescription>
-            Cole este código HTML em qualquer site (WordPress, Webflow, landing page)
-            para exibir sua agenda sem sair da página.
+            Copie o código abaixo e cole no seu site (Wix, WordPress ou página própria)
+            para seus clientes agendarem sem sair do seu endereço.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <p className="text-xs font-medium text-slate-600">Código &lt;iframe&gt;</p>
-            <pre className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-950 p-4 text-xs text-emerald-300">
+            <p className="text-xs font-medium text-[var(--text-muted)]">Código para colar no seu site</p>
+            <pre className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-slate-950 p-4 text-xs text-emerald-300">
               <code>{iframeSnippet}</code>
             </pre>
           </div>
@@ -135,12 +135,12 @@ export function ShareEmbedPanel({
               ) : (
                 <Copy className="h-4 w-4" />
               )}
-              {copiedKey === "iframe" ? "Snippet copiado!" : "Copiar código Embed"}
+              {copiedKey === "iframe" ? "Código copiado!" : "Copiar código para o site"}
             </Button>
 
             <a href={embedUrl} target="_blank" rel="noreferrer">
               <Button variant="outline">
-                Visualizar modo Embed
+                Visualizar como fica no site
                 <ExternalLink className="h-3.5 w-3.5" />
               </Button>
             </a>

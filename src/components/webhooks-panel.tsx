@@ -80,7 +80,7 @@ export function WebhooksPanel({
       setUrl("");
       onFeedback({
         type: "ok",
-        text: "Webhook criado com assinatura HMAC-SHA256.",
+        text: "Integração criada com sucesso.",
       });
     });
   };
@@ -131,20 +131,20 @@ export function WebhooksPanel({
         <Card className="lg:col-span-7">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Webhook className="h-5 w-5 text-emerald-600" />
-              Endpoints configurados
+              <Webhook className="h-5 w-5 text-[var(--brand-primary)]" />
+              Integrações automáticas (Webhooks)
             </CardTitle>
             <CardDescription>
-              Cada requisição inclui o header{" "}
-              <code className="text-xs">X-AgendaFlow-Signature: t=...,v1=...</code>{" "}
-              assinado com HMAC-SHA256.
+              Avise outros sistemas automaticamente (WhatsApp, planilhas, CRM ou
+              ferramentas de automação) sempre que houver um novo agendamento ou
+              cancelamento.
             </CardDescription>
           </CardHeader>
           <CardContent>
             {webhooks.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-500">
-                Nenhum webhook cadastrado ainda. Adicione uma URL ao lado para integrar
-                com n8n, Zapier ou seu backend.
+              <p className="py-8 text-center text-sm text-[var(--text-muted)]">
+                Nenhuma integração conectada ainda. Se quiser conectar a agenda com
+                outra ferramenta, informe o endereço ao lado.
               </p>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -216,38 +216,37 @@ export function WebhooksPanel({
 
         <Card className="lg:col-span-5">
           <CardHeader>
-            <CardTitle>Novo Webhook</CardTitle>
+            <CardTitle>Nova integração</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleCreate} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="wh-url">URL de destino *</Label>
+                <Label htmlFor="wh-url">Endereço de destino (URL) *</Label>
                 <Input
                   id="wh-url"
                   type="url"
                   required
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
-                  placeholder="https://seu-backend.com/webhooks/agendaflow"
+                  placeholder="https://seusistema.com.br/avisos"
                 />
               </div>
 
               <div className="space-y-2">
-                <Label>Eventos assinados</Label>
+                <Label>Quando avisar o outro sistema</Label>
                 <div className="space-y-2">
                   {ALL_EVENTS.map((ev) => (
                     <label
                       key={ev.id}
-                      className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer"
+                      className="flex items-center gap-2.5 text-sm text-[var(--text-secondary)] cursor-pointer"
                     >
                       <input
                         type="checkbox"
                         checked={selectedEvents.includes(ev.id)}
                         onChange={() => toggleEvent(ev.id)}
-                        className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+                        className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--brand-primary)]"
                       />
                       <span>{ev.label}</span>
-                      <code className="text-[11px] text-slate-400">{ev.id}</code>
                     </label>
                   ))}
                 </div>
@@ -264,7 +263,7 @@ export function WebhooksPanel({
                 ) : (
                   <Plus className="h-4 w-4" />
                 )}
-                Criar Webhook
+                Salvar integração
               </Button>
             </form>
           </CardContent>
@@ -274,9 +273,9 @@ export function WebhooksPanel({
       {/* Delivery Logs */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Últimas Entregas</CardTitle>
+          <CardTitle className="text-base">Histórico de envios</CardTitle>
           <CardDescription>
-            Log recente de disparos HTTP (timeout 5s) e status retornado.
+            Acompanhe os avisos enviados recentemente para seus outros sistemas.
           </CardDescription>
         </CardHeader>
         <CardContent>

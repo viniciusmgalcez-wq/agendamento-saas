@@ -46,9 +46,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_APP_URL || "https://agendamento-saas-eight.vercel.app"
   ),
-  title: "AgendaFlow — Plataforma Corporativa de Agendamento Multi-tenant",
+  title: "AgendaFlow — Agendamento Online Simples e Seguro para Empresas",
   description:
-    "Software corporativo de agendamento online multi-tenant com isolamento RLS, prevenção atômica de double-booking, equipe Round-Robin, webhooks HMAC e conformidade LGPD.",
+    "Sistema de agendamento online para clínicas, escritórios e prestadores de serviço. Sem conflito de horários, com a marca da sua empresa e proteção de dados pela LGPD.",
   applicationName: "AgendaFlow",
   appleWebApp: {
     capable: true,

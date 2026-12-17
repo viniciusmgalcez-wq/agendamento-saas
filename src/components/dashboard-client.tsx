@@ -242,13 +242,13 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
       ],
     },
     {
-      title: "Enterprise & Compliance",
+      title: "Personalização & Segurança",
       items: [
         { id: "branding" as const, label: "Aparência & Marca", icon: Palette },
-        { id: "webhooks" as const, label: "Webhooks", icon: Webhook },
+        { id: "webhooks" as const, label: "Integrações", icon: Webhook },
         { id: "history" as const, label: "Histórico", icon: History },
-        { id: "share" as const, label: "QR & Embed", icon: QrCode },
-        { id: "lgpd" as const, label: "LGPD & Segurança", icon: ShieldCheck },
+        { id: "share" as const, label: "QR Code & Site", icon: QrCode },
+        { id: "lgpd" as const, label: "Privacidade & LGPD", icon: ShieldCheck },
         { id: "settings" as const, label: "Configurações & Plano", icon: Settings },
       ],
     },
@@ -742,7 +742,7 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                   <div>
                     <CardTitle>Agenda de atendimentos</CardTitle>
                     <CardDescription>
-                      Cancelamentos liberam o horário automaticamente na constraint GiST do banco.
+                      Quando alguém cancela, o horário volta a ficar disponível na hora para novos agendamentos.
                     </CardDescription>
                   </div>
 
@@ -908,10 +908,9 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
           {activeTab === "waitlist" && (
             <Card>
               <CardHeader>
-                <CardTitle>Lista de Espera Inteligente (FIFO)</CardTitle>
+                <CardTitle>Lista de Espera Automática</CardTitle>
                 <CardDescription>
-                  Quando um cliente cancela um horário, o primeiro da fila para aquela data é
-                  notificado automaticamente via <code className="text-xs">FOR UPDATE SKIP LOCKED</code>.
+                  Quando um cliente cancela um horário, a próxima pessoa da fila para aquela data é avisada automaticamente por ordem de chegada.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -1009,7 +1008,7 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                 <CardHeader>
                   <CardTitle>Serviços cadastrados</CardTitle>
                   <CardDescription>
-                    Defina duração, preço, sinal Stripe e tempo de buffer pós-atendimento.
+                    Defina duração, preço, sinal antecipado e o tempo de intervalo entre atendimentos.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1028,7 +1027,7 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                         <p className="text-xs text-slate-500 dark:text-slate-400">
                           {service.duration_minutes} min
                           {service.buffer_minutes > 0
-                            ? ` + ${service.buffer_minutes} min buffer`
+                            ? ` + ${service.buffer_minutes} min de intervalo`
                             : ""}{" "}
                           · {formatCurrency(service.price_cents)}
                           {service.deposit_cents > 0
@@ -1099,7 +1098,7 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="svc-buffer">Buffer (min)</Label>
+                        <Label htmlFor="svc-buffer">Intervalo entre clientes (min)</Label>
                         <Input
                           id="svc-buffer"
                           type="number"
@@ -1122,7 +1121,7 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="svc-deposit">Sinal Stripe (R$)</Label>
+                        <Label htmlFor="svc-deposit">Sinal antecipado (R$)</Label>
                         <Input
                           id="svc-deposit"
                           type="number"
@@ -1498,7 +1497,7 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                 <CardContent>
                   <form onSubmit={handleSaveOrganization} className="space-y-4">
                     <div className="space-y-1.5">
-                      <Label htmlFor="org-name">Nome da organização</Label>
+                      <Label htmlFor="org-name">Nome da empresa / profissional</Label>
                       <Input
                         id="org-name"
                         required
@@ -1507,7 +1506,7 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="org-slug">Slug público (/agendar/...)</Label>
+                      <Label htmlFor="org-slug">Endereço da sua página (/agendar/...)</Label>
                       <Input
                         id="org-slug"
                         required
@@ -1551,7 +1550,7 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <Sparkles className="h-5 w-5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                    Assinatura Stripe
+                    Seu Plano
                   </CardTitle>
                   <CardDescription>
                     Plano atual:{" "}
@@ -1559,10 +1558,9 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <p className="text-sm text-slate-600 dark:text-slate-400">
-                    O webhook <code className="text-xs">/api/webhooks/stripe</code>{" "}
-                    atualiza automaticamente o plano da organização após a confirmação de
-                    pagamento.
+                  <p className="text-sm text-[var(--text-muted)]">
+                    Assim que o pagamento for confirmado, todos os recursos do plano
+                    Profissional são liberados automaticamente na sua conta.
                   </p>
                   <Button
                     variant="default"
@@ -1570,7 +1568,7 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                     onClick={handleStripeCheckout}
                     disabled={isPending}
                   >
-                    Fazer upgrade para Pro (Stripe)
+                    Fazer upgrade para o Plano Pro
                   </Button>
                 </CardContent>
               </Card>
