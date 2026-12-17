@@ -17,9 +17,10 @@ interface ClaimedReminder {
 }
 
 /**
- * Vercel Cron endpoint for idempotent 24h appointment reminders.
+ * Vercel Cron endpoint for idempotent appointment reminders (24h and 2h windows).
  * Uses PostgreSQL `claim_due_reminders` (FOR UPDATE SKIP LOCKED) so concurrent
- * executions never send duplicate emails.
+ * executions never send duplicate emails. A failing email does not abort the
+ * remaining sends (RNF-06): errors are logged and counted per item.
  */
 export async function GET(request: Request) {
   const cronSecret = process.env.CRON_SECRET;
@@ -36,6 +37,7 @@ export async function GET(request: Request) {
       mode: "demo",
       claimed: 0,
       sent: 0,
+      failed: 0,
     });
   }
 
@@ -59,29 +61,54 @@ export async function GET(request: Request) {
     );
   }
 
-  const reminders = (data ?? []) as ClaimedReminder[];
-  let sentCount = 0;
+  const claimed = (data ?? {}) as {
+    h24?: ClaimedReminder[] | null;
+    h2?: ClaimedReminder[] | null;
+  };
 
+  // Both windows (24h and 2h) with the same per-item shape.
+  const reminders = [
+    ...(claimed.h24 ?? []),
+    ...(claimed.h2 ?? []),
+  ];
+  let sentCount = 0;
+  let failedCount = 0;
+
+  // Per-item error tolerance (RNF-06): one failing email must not stop the others.
   for (const item of reminders) {
-    const res = await sendBookingReminderEmail({
-      to: item.customer_email,
-      customerName: item.customer_name,
-      organizationName: item.organization_name,
-      serviceName: item.service_name,
-      startsAtUtc: item.starts_at,
-      timezone: item.organization_timezone,
-      cancellationToken: item.cancellation_token,
-    });
-    if (res.sent || res.skipped) {
-      sentCount++;
+    try {
+      if (await sendReminder(item)) {
+        sentCount++;
+      }
+    } catch (err) {
+      failedCount++;
+      console.error(
+        `[cron/reminders] failed to send reminder for appointment ${item.id}:`,
+        err
+      );
     }
   }
 
   return NextResponse.json({
     ok: true,
+    mode: "supabase",
     releasedHolds: Number(releasedHolds ?? 0),
     purgedPii: Number(purgedPii ?? 0),
     claimed: reminders.length,
-    processed: sentCount,
+    sent: sentCount,
+    failed: failedCount,
   });
+}
+
+async function sendReminder(item: ClaimedReminder): Promise<boolean> {
+  const res = await sendBookingReminderEmail({
+    to: item.customer_email,
+    customerName: item.customer_name,
+    organizationName: item.organization_name,
+    serviceName: item.service_name,
+    startsAtUtc: item.starts_at,
+    timezone: item.organization_timezone,
+    cancellationToken: item.cancellation_token,
+  });
+  return Boolean(res.sent || res.skipped);
 }

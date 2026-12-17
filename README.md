@@ -28,6 +28,17 @@ Acesse:
 2. Aplique a migration em `supabase/migrations/20261216000001_initial_schema.sql` (via `supabase db push` ou SQL Editor).
 3. Opcionalmente rode `supabase/seed.sql` para criar a organização demo `clinica-aurora`.
 
+## Lembretes automáticos (plano gratuito)
+
+No plano gratuito (Vercel Hobby), o cron diário da Vercel (`0 11 * * *`, ver `vercel.json`) dispara o endpoint de lembretes uma vez ao dia — ele funciona como **rede de segurança**. Para que os lembretes de 24h e 2h cheguem nos horários certos, crie um job horário no [cron-job.org](https://cron-job.org):
+
+1. Crie uma conta e adicione um novo cronjob com frequência **horária**.
+2. URL: `https://<dominio>/api/cron/reminders` (substitua `<dominio>` pelo seu domínio de produção).
+3. Em *Advanced → Headers*, adicione: `Authorization: Bearer <CRON_SECRET>` (o mesmo valor de `CRON_SECRET` configurado na Vercel).
+4. Salve e ative o job.
+
+O endpoint é idempotente (claim via PostgreSQL `FOR UPDATE SKIP LOCKED`), então execução em conjunto com o cron diário da Vercel nunca envia e-mails duplicados.
+
 ## Testes
 
 ```bash
