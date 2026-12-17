@@ -515,6 +515,17 @@ export function updateDemoAppointmentStatus(
   const target = state.appointments.find((a) => a.id === id);
   if (!target) return false;
   target.status = status;
+  // Paridade T-04 (RF-01/RNF-04): cancelamento pelo dono de agendamento com
+  // sinal pago (payment intent simulado, ainda não reembolsado) marca
+  // refunded_at — sem chamadas externas. Qualquer outro status (ex.:
+  // completed) nunca reembolsa (RF-02).
+  if (
+    status === "cancelled" &&
+    target.stripe_payment_intent_id &&
+    !target.refunded_at
+  ) {
+    target.refunded_at = new Date().toISOString();
+  }
   if (status === "cancelled" || status === "completed") {
     state.appointmentEvents.unshift({
       id: crypto.randomUUID(),

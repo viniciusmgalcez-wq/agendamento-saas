@@ -11,7 +11,11 @@ import {
 } from "@/lib/demo-store";
 import { sendWaitlistOpeningEmail } from "@/lib/email";
 import { formatInTimezone } from "@/lib/slots";
-import { getStripeClient } from "@/lib/stripe";
+import {
+  getStripeClient,
+  refundDeposit,
+  type RefundableAppointment,
+} from "@/lib/stripe";
 import {
   dispatchOrganizationWebhooks,
   generateWebhookSecret,
@@ -403,6 +407,56 @@ export async function updateAppointmentStatusAction(
 
   if (error) {
     return { ok: false, error: error.message };
+  }
+
+  // T-04 (RF-01): cancelamento pelo DONO de agendamento com sinal pago (ainda
+  // não reembolsado) dispara reembolso integral automático. SOMENTE em
+  // transição para "cancelled" — qualquer outro status (ex.: completed) nunca
+  // reembolsa (RF-02).
+  if (status === "cancelled") {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (user) {
+      // RNF-03 (multi-tenancy): resolve a organização do dono autenticado e
+      // busca o agendamento FILTRANDO organization_id — o refund só pode
+      // atingir agendamentos da própria organização (RLS/admin client não
+      // protegem sozinhos neste fluxo).
+      const { data: orgRow } = await supabase
+        .from("organizations")
+        .select("id")
+        .eq("owner_id", user.id)
+        .maybeSingle();
+
+      const ownerOrgId = orgRow ? (orgRow as { id: string }).id : null;
+
+      if (ownerOrgId) {
+        const { data: paidApt } = await supabase
+          .from("appointments")
+          .select("id, status, stripe_payment_intent_id, refunded_at")
+          .eq("id", appointmentId)
+          .eq("organization_id", ownerOrgId)
+          .maybeSingle();
+
+        if (
+          paidApt &&
+          paidApt.stripe_payment_intent_id &&
+          !paidApt.refunded_at
+        ) {
+          try {
+            // Reusa refundDeposit (T-03), idempotente e sem throw.
+            await refundDeposit(paidApt as RefundableAppointment);
+          } catch (refundErr) {
+            // Guard defensivo: nenhuma falha de reembolso reverte o cancelamento.
+            console.error(
+              "[Dashboard] Falha no reembolso do cancelamento:",
+              refundErr
+            );
+          }
+        }
+      }
+    }
   }
 
   if (status === "cancelled" && aptRow) {
