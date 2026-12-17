@@ -1,5 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDueReminders } from "@/lib/reminders";
+
+const rpcMock = vi.hoisted(() => vi.fn());
+
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({ rpc: rpcMock }),
+}));
+
+import { GET as confirmGET } from "@/app/api/appointments/[token]/confirmar/route";
 
 const NOW = new Date("2026-12-21T12:00:00.000Z");
 
@@ -130,5 +138,110 @@ describe("getDueReminders", () => {
       })
     );
     expect(after).toEqual(["h24"]);
+  });
+});
+
+describe("GET /api/appointments/[token]/confirmar", () => {
+  const VALID_TOKEN = "123e4567-e89b-12d3-a456-426614174000";
+
+  function makeRequest(token: string) {
+    return confirmGET(
+      new Request(
+        `https://agendaflow.test/api/appointments/${token}/confirmar`
+      ),
+      { params: Promise.resolve({ token }) }
+    );
+  }
+
+  beforeEach(() => {
+    rpcMock.mockReset();
+  });
+
+  it("redirects 302 to ?confirmado=1 when the RPC confirms the appointment", async () => {
+    rpcMock.mockResolvedValue({
+      data: {
+        id: "apt-1",
+        customer_confirmed_at: "2026-12-21T10:00:00.000Z",
+        status: "confirmed",
+      },
+      error: null,
+    });
+
+    const res = await makeRequest(VALID_TOKEN);
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(
+      `https://agendaflow.test/agendamento/${VALID_TOKEN}?confirmado=1`
+    );
+    expect(rpcMock).toHaveBeenCalledWith("confirm_appointment_attendance", {
+      p_token: VALID_TOKEN,
+    });
+  });
+
+  it("is idempotent: calling twice invokes the RPC twice and keeps returning success", async () => {
+    rpcMock.mockResolvedValue({
+      data: {
+        id: "apt-1",
+        customer_confirmed_at: "2026-12-21T10:00:00.000Z",
+        status: "confirmed",
+      },
+      error: null,
+    });
+
+    const first = await makeRequest(VALID_TOKEN);
+    const second = await makeRequest(VALID_TOKEN);
+
+    expect(rpcMock).toHaveBeenCalledTimes(2);
+    expect(first.status).toBe(302);
+    expect(second.status).toBe(302);
+    expect(second.headers.get("location")).toBe(
+      `https://agendaflow.test/agendamento/${VALID_TOKEN}?confirmado=1`
+    );
+  });
+
+  it("redirects a non-UUID token to /agendamento without echoing it, without calling the RPC", async () => {
+    const res = await makeRequest("../../etc/passwd?x=<script>");
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(
+      "https://agendaflow.test/agendamento"
+    );
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it("redirects 302 to ?confirmado=0 when the RPC returns NULL (invalid token or not confirmed)", async () => {
+    rpcMock.mockResolvedValue({ data: null, error: null });
+
+    const res = await makeRequest(VALID_TOKEN);
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(
+      `https://agendaflow.test/agendamento/${VALID_TOKEN}?confirmado=0`
+    );
+  });
+
+  it("redirects 302 to ?confirmado=0 when the RPC returns an error", async () => {
+    rpcMock.mockResolvedValue({
+      data: null,
+      error: { message: "database error" },
+    });
+
+    const res = await makeRequest(VALID_TOKEN);
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(
+      `https://agendaflow.test/agendamento/${VALID_TOKEN}?confirmado=0`
+    );
+  });
+
+  it("redirects 302 to ?confirmado=0 when the RPC throws", async () => {
+    rpcMock.mockRejectedValue(new Error("connection refused"));
+
+    const res = await makeRequest(VALID_TOKEN);
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(
+      `https://agendaflow.test/agendamento/${VALID_TOKEN}?confirmado=0`
+    );
   });
 });
