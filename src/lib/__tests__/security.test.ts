@@ -12,6 +12,7 @@ import {
 } from "@/lib/rate-limit";
 
 const securityRpcMock = vi.hoisted(() => vi.fn());
+const isSupabaseConfiguredMock = vi.hoisted(() => vi.fn(() => true));
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ rpc: securityRpcMock }),
@@ -19,6 +20,10 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 vi.mock("@/lib/webhooks", () => ({
   dispatchOrganizationWebhooks: vi.fn(),
+}));
+
+vi.mock("@/lib/env", () => ({
+  isSupabaseConfigured: isSupabaseConfiguredMock,
 }));
 
 import { GET as confirmGET } from "@/app/api/appointments/[token]/confirmar/route";

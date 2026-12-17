@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isSupabaseConfigured } from "@/lib/env";
+import { confirmDemoAttendanceByToken } from "@/lib/demo-store";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { dispatchOrganizationWebhooks } from "@/lib/webhooks";
 
@@ -43,6 +45,16 @@ export async function GET(
   if (!rl.allowed) {
     return NextResponse.redirect(
       new URL(`/agendamento/${token}?confirmado=0`, request.url),
+      302
+    );
+  }
+
+  // Modo Demo (constituição item 6): paridade da confirmação em 1 clique
+  // quando o Supabase não está configurado.
+  if (!isSupabaseConfigured()) {
+    const confirmed = confirmDemoAttendanceByToken(token) !== null;
+    return NextResponse.redirect(
+      new URL(`/agendamento/${token}?confirmado=${confirmed ? 1 : 0}`, request.url),
       302
     );
   }

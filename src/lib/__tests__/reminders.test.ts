@@ -5,6 +5,7 @@ import { resetRateLimitStore } from "@/lib/rate-limit";
 const rpcMock = vi.hoisted(() => vi.fn());
 const fromMock = vi.hoisted(() => vi.fn());
 const dispatchMock = vi.hoisted(() => vi.fn());
+const isSupabaseConfiguredMock = vi.hoisted(() => vi.fn(() => true));
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ rpc: rpcMock, from: fromMock }),
@@ -12,6 +13,10 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 vi.mock("@/lib/webhooks", () => ({
   dispatchOrganizationWebhooks: dispatchMock,
+}));
+
+vi.mock("@/lib/env", () => ({
+  isSupabaseConfigured: isSupabaseConfiguredMock,
 }));
 
 import { GET as confirmGET } from "@/app/api/appointments/[token]/confirmar/route";
@@ -164,6 +169,7 @@ describe("GET /api/appointments/[token]/confirmar", () => {
     rpcMock.mockReset();
     dispatchMock.mockReset();
     resetRateLimitStore();
+    isSupabaseConfiguredMock.mockReturnValue(true);
     // Default: admin lookup of organization_id succeeds for org-1
     fromMock.mockReset();
     fromMock.mockReturnValue({
@@ -363,5 +369,34 @@ describe("GET /api/appointments/[token]/confirmar", () => {
     // Rate-limited request never reaches the RPC
     expect(rpcMock).toHaveBeenCalledTimes(10);
     expect(dispatchMock).toHaveBeenCalledTimes(10);
+  });
+
+  it("confirms a demo appointment with ?confirmado=1 when Supabase is not configured (demo parity)", async () => {
+    isSupabaseConfiguredMock.mockReturnValue(false);
+    // Token semeado no demo-store (consulta confirmada, presença ainda não dada)
+    const DEMO_TOKEN = "66666666-6666-4666-8666-666666666661";
+
+    const res = await makeRequest(DEMO_TOKEN);
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(
+      `https://agendaflow.test/agendamento/${DEMO_TOKEN}?confirmado=1`
+    );
+    // Ramo Supabase nunca é alcançado no modo demo
+    expect(rpcMock).not.toHaveBeenCalled();
+    expect(dispatchMock).not.toHaveBeenCalled();
+  });
+
+  it("redirects an unknown demo token with ?confirmado=0 when Supabase is not configured", async () => {
+    isSupabaseConfiguredMock.mockReturnValue(false);
+    const UNKNOWN_TOKEN = "99999999-9999-4999-8999-999999999999";
+
+    const res = await makeRequest(UNKNOWN_TOKEN);
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(
+      `https://agendaflow.test/agendamento/${UNKNOWN_TOKEN}?confirmado=0`
+    );
+    expect(rpcMock).not.toHaveBeenCalled();
   });
 });
