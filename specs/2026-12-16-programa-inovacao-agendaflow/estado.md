@@ -1,10 +1,11 @@
 Feature: programa-inovacao-agendaflow
-Fase atual: 7 concluída (review APROVADO — ciclo convergido) — aguardando wf-finish
-Última atualização: 2026-12-16
-Próximo passo: wf-finish — decidir destino do branch (merge em main / PR / manter) e publicar em produção; depois Fase 2 do programa (Stripe)
+Fase atual: Fase 1 CONCLUÍDA (fases 1-8 fechadas) — próxima: Fase 2 (Stripe) ou orientação do usuário
+Última atualização: 2026-12-17
+Próximo passo: iniciar Fase 2 do programa (Pagamento online Stripe) — herda brief do programa; ou aguardar usuário
 Bloqueios: —
-Riscos aceitos (review): F2 (job horário externo cron-job.org a configurar pelo usuário — instruções no README), F5 (sem retry de e-mail), F6 (cast sem índice na RPC), F7 (GET mutante, decisão DT-03)
-Notas: branch feature/fase-1-lembretes (13 commits até 2518b3d, pushed); migrations 1-14 no remoto; Vitest 59/59 (commit limpo), ESLint/build limpos, E2E 4/4 (lembretes 2/2 + booking 2/2); ATENÇÃO: árvore de trabalho contém WIP não relacionado (feature sidebar, migration 15, untracked/modified) que não pertence a esta fase — não commitado
+Riscos aceitos: F2 (job horário cron-job.org a configurar pelo usuário — README), F5 (sem retry), F6 (cast sem índice), F7 (GET mutante, DT-03)
+Retro: fast-forward puxou commit de outra sessão — validar commits esperados antes de mergear; E2E do cron agora existe; Vercel não auto-deploya push (usar `npx vercel deploy --prod` ou religar integração Git)
+Obs: produção atual (fptgcxv2y) inclui Fase 1 + feature sidebar do usuário (5dc4c22); main 26f679e difere só em specs de teste
 Bloqueios: —
 Retro: —
 
