@@ -400,13 +400,26 @@ export async function updateAppointmentStatusAction(
     .eq("id", appointmentId)
     .maybeSingle();
 
-  const { error } = await supabase
+  // T-R01 (RF-02): update CONDICIONAL ao estado prévio 'confirmed', com
+  // returning — a transição só é efetivada se a linha estava confirmada.
+  // Transições forjadas a partir de 'completed'/'no_show' (ex.: para
+  // 'cancelled') casam 0 linhas e não prosseguem para o refund.
+  const { data: updatedRows, error } = await supabase
     .from("appointments")
     .update({ status })
-    .eq("id", appointmentId);
+    .eq("id", appointmentId)
+    .eq("status", "confirmed")
+    .select("id");
 
   if (error) {
     return { ok: false, error: error.message };
+  }
+
+  if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
+    return {
+      ok: false,
+      error: "Agendamento não encontrado ou não está mais confirmado.",
+    };
   }
 
   // T-04 (RF-01): cancelamento pelo DONO de agendamento com sinal pago (ainda

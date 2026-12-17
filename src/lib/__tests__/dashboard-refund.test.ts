@@ -87,7 +87,10 @@ function makeSupabaseHarness(config: {
 
       if (q.op === "update") {
         const target = config.appointments.find(matches);
-        if (!target) return { data: null, error: { message: "not found" } };
+        if (!target) {
+          // PostgREST: update sem linhas correspondentes retorna 0 rows, sem erro
+          return { data: [], error: null };
+        }
         // RLS: update em agendamento de outra organização é bloqueado.
         if (target.organization_id !== config.ownerOrgId) {
           return { data: null, error: RLS_ERROR };
@@ -95,7 +98,8 @@ function makeSupabaseHarness(config: {
         if (typeof q.payload?.status === "string") {
           target.status = q.payload.status;
         }
-        return { data: null, error: null };
+        // Update com .select(): retorna as linhas efetivamente atualizadas
+        return { data: [{ id: target.id }], error: null };
       }
 
       const target = config.appointments.find(matches);
@@ -247,7 +251,43 @@ describe("updateAppointmentStatusAction — reembolso no cancelamento pelo dono 
     }
   });
 
-  it("NUNCA reembolsa em transição para 'completed' (RF-02)", async () => {
+  it("NUNCA reembolsa agendamento JÁ 'completed' ao tentar transição para 'cancelled' (RF-02, T-R01)", async () => {
+    const apt = makePaidAppointment({ status: "completed" });
+    const harness = makeSupabaseHarness({
+      ownerId: "owner-1",
+      ownerOrgId: "org-1",
+      appointments: [apt],
+    });
+    createClientMock.mockResolvedValue(harness.client);
+
+    const result = await updateAppointmentStatusAction(apt.id, "cancelled");
+
+    // Update condicional (.eq("status","confirmed")) casa 0 linhas:
+    // a transição não é efetivada e o refund NUNCA é chamado.
+    expect(result.ok).toBe(false);
+    expect(apt.status).toBe("completed");
+    expect(apt.refunded_at).toBeNull();
+    expect(refundDepositMock).not.toHaveBeenCalled();
+  });
+
+  it("NUNCA reembolsa agendamento JÁ 'no_show' ao tentar transição para 'cancelled' (RF-02, T-R01)", async () => {
+    const apt = makePaidAppointment({ status: "no_show" });
+    const harness = makeSupabaseHarness({
+      ownerId: "owner-1",
+      ownerOrgId: "org-1",
+      appointments: [apt],
+    });
+    createClientMock.mockResolvedValue(harness.client);
+
+    const result = await updateAppointmentStatusAction(apt.id, "cancelled");
+
+    expect(result.ok).toBe(false);
+    expect(apt.status).toBe("no_show");
+    expect(apt.refunded_at).toBeNull();
+    expect(refundDepositMock).not.toHaveBeenCalled();
+  });
+
+  it("o update de status é condicional ao estado prévio 'confirmed' (T-R01)", async () => {
     const apt = makePaidAppointment();
     const harness = makeSupabaseHarness({
       ownerId: "owner-1",
@@ -256,12 +296,15 @@ describe("updateAppointmentStatusAction — reembolso no cancelamento pelo dono 
     });
     createClientMock.mockResolvedValue(harness.client);
 
-    const result = await updateAppointmentStatusAction(apt.id, "completed");
+    await updateAppointmentStatusAction(apt.id, "cancelled");
 
-    expect(result).toEqual({ ok: true });
-    expect(apt.status).toBe("completed");
-    expect(apt.refunded_at).toBeNull();
-    expect(refundDepositMock).not.toHaveBeenCalled();
+    const statusUpdate = harness.queries.find(
+      (q) => q.table === "appointments" && q.op === "update"
+    );
+    expect(statusUpdate).toBeDefined();
+    expect(statusUpdate!.filters).toContainEqual(["id", apt.id]);
+    // trava de transição: só efetiva a partir de 'confirmed'
+    expect(statusUpdate!.filters).toContainEqual(["status", "confirmed"]);
   });
 });
 
@@ -289,6 +332,33 @@ describe("updateDemoAppointmentStatus — paridade Modo Demo (T-04, RNF-04)", ()
 
     expect(ok).toBe(true);
     expect(apt.status).toBe("completed");
+    expect(apt.refunded_at).toBeNull();
+  });
+
+  it("NÃO marca refunded_at em transição forjada completed→cancelled (RF-02, T-R01)", () => {
+    const apt = getDemoState().appointments[0];
+    if (!apt) throw new Error("Nenhum demo appointment disponível");
+    apt.status = "completed";
+    apt.stripe_payment_intent_id = "pi_demo_t04_3";
+    apt.refunded_at = null;
+
+    const ok = updateDemoAppointmentStatus(apt.id, "cancelled");
+
+    expect(ok).toBe(true);
+    // Sem transição confirmed→cancelled efetivada: sem refund simulado
+    expect(apt.refunded_at).toBeNull();
+  });
+
+  it("NÃO marca refunded_at em transição forjada no_show→cancelled (RF-02, T-R01)", () => {
+    const apt = getDemoState().appointments[1];
+    if (!apt) throw new Error("Nenhum demo appointment disponível");
+    apt.status = "no_show";
+    apt.stripe_payment_intent_id = "pi_demo_t04_4";
+    apt.refunded_at = null;
+
+    const ok = updateDemoAppointmentStatus(apt.id, "cancelled");
+
+    expect(ok).toBe(true);
     expect(apt.refunded_at).toBeNull();
   });
 });

@@ -18,6 +18,7 @@ export type RefundDepositReason =
   | "not_paid"
   | "already_refunded"
   | "completed"
+  | "no_show"
   | "not_configured"
   | "refund_failed";
 
@@ -66,9 +67,17 @@ export async function refundDeposit(
     return { ok: false, reason: "already_refunded" };
   }
 
-  // RF-02: agendamento completed nunca recebe reembolso automático.
+  // RF-02 (T-R01): agendamentos fechados por attendance — 'completed' e
+  // 'no_show' — nunca recebem reembolso automático. Quando o status lido pelo
+  // caller já é 'cancelled' (pós-transição), o gate REAL é a transição
+  // condicional do chamador (update .eq("status", "confirmed") com returning):
+  // só chega aqui com 'cancelled' se a transição confirmed→cancelled foi
+  // efetivada.
   if (appointment.status === "completed") {
     return { ok: false, reason: "completed" };
+  }
+  if (appointment.status === "no_show") {
+    return { ok: false, reason: "no_show" };
   }
 
   const stripe = getStripeClient();

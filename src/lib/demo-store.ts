@@ -514,13 +514,17 @@ export function updateDemoAppointmentStatus(
   const state = getDemoState();
   const target = state.appointments.find((a) => a.id === id);
   if (!target) return false;
+  // Paridade T-R01 (RF-02): o refund simulado ocorre SOMENTE na transição
+  // confirmed→cancelled efetivada — 'completed'/'no_show' (origem ou
+  // tentativa forjada) nunca marcam refunded_at.
+  const wasConfirmed = target.status === "confirmed";
   target.status = status;
   // Paridade T-04 (RF-01/RNF-04): cancelamento pelo dono de agendamento com
   // sinal pago (payment intent simulado, ainda não reembolsado) marca
-  // refunded_at — sem chamadas externas. Qualquer outro status (ex.:
-  // completed) nunca reembolsa (RF-02).
+  // refunded_at — sem chamadas externas.
   if (
     status === "cancelled" &&
+    wasConfirmed &&
     target.stripe_payment_intent_id &&
     !target.refunded_at
   ) {
