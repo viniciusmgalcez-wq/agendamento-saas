@@ -43,3 +43,9 @@ Revisor: subagente revisor adversarial independente (executou vitest 52/52, esli
 - T-R01 [M]: testes do DoD — 401 sem CRON_SECRET, loop do cron com falha simulada (não interrompe demais), E2E chamando /api/cron/reminders (F1)
 - T-R02 [S]: branch demo na rota de confirmação usando confirmDemoAttendanceByToken (F3)
 - T-R03 [S]: contraste AA no CTA do e-mail (#047857) (F4)
+
+## Ciclo de correção (2026-12-16) — CONVERGIDO
+- T-R01/T-R02/T-R03 executadas (e76a181, 0cbc1c6, 0284b21); revisão incremental do revisor: APROVADO COM RESSALVAS não-bloqueantes (A1 e2e tautológico, A2 fail-open, A3 contagem 59 vs 65 por WIP sidebar na árvore).
+- A1 e A2 corrigidos diretamente (d3078f9): e2e do cron agora exige 401 quando E2E_CRON_SECRET está no ambiente (verificado com servidor + CRON_SECRET, 2/2 verde); alerta de erro alto no fail-open em produção.
+- A3: contagem correta no commit limpo é 59 testes vitest (os 6 extras eram do WIP sidebar não relacionado).
+- Veredito final do pipeline: APROVADO — convergência atingida (última revisão não gerou task nova; ressalvas A1/A2 resolvidas, F2/F5/F6/F7 são riscos aceitos registrados).

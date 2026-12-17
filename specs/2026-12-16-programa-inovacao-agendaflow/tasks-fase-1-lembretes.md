@@ -111,7 +111,7 @@ Constitution: constitution.md (v1.0)
 - [x] T-08 (72d7575)
 - [x] T-09 (ff76af6)
 - [x] T-10 (c3fed56)
-- [x] T-11 (local e2e 3/3 vs Supabase real; preview rezms55wh; deploy prod após wf-review)
+- [x] T-11 (028f62a + d3078f9; E2E 4/4 verde vs Supabase real; produção após wf-finish)
 
 ## T-R01 [M] Correção F1: testes de DoD do cron
 - Faz: novo src/lib/__tests__/cron-reminders.test.ts — 401 sem CRON_SECRET quando configurado; loop envia demais itens quando 1 falha (sendBookingReminderEmail mockado rejeitando no 1º); parser das janelas h24/h2. Novo E2E (ou extensão do reminders.spec) chamando GET /api/cron/reminders em produção com CRON_SECRET ausente → 401 (na Vercel o env existe; validar comportamento localmente com env setado). Teste de concorrência da RPC: registrar decisão — exercitável só com banco; documentado como risco no review (F1 parcial).
@@ -133,3 +133,7 @@ Constitution: constitution.md (v1.0)
 - Aceite: vitest/eslint/build verdes; inspeção do diff mostra as trocas de cor.
 - Depende de: —
 - RF: — | RNF-05
+- [x] T-R01 (e76a181)
+- [x] T-R02 (0cbc1c6)
+- [x] T-R03 (0284b21)
+- [x] A1/A2 do review incremental (d3078f9)
