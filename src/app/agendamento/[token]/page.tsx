@@ -15,10 +15,13 @@ export const dynamic = "force-dynamic";
 
 export default async function ManageAppointmentPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams: Promise<{ confirmado?: string }>;
 }) {
   const { token } = await params;
+  const { confirmado } = await searchParams;
   const appointment = await getPublicAppointmentByToken(token);
 
   if (!appointment) {
@@ -59,6 +62,7 @@ export default async function ManageAppointmentPage({
           appointment={appointment}
           organization={organization}
           serverNowIso={serverNowIso}
+          confirmadoParam={confirmado}
         />
       </main>
     </div>

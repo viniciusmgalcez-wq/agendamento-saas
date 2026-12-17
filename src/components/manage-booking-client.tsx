@@ -46,11 +46,18 @@ export function ManageBookingClient({
   appointment,
   organization,
   serverNowIso,
+  confirmadoParam,
 }: {
   appointment: PublicAppointmentView;
   organization: PublicOrganization | null;
   serverNowIso: string;
+  confirmadoParam?: string;
 }) {
+  const customerConfirmedAt = appointment.customer_confirmed_at ?? null;
+  const attendanceConfirmed =
+    confirmadoParam === "1" || customerConfirmedAt != null;
+  const attendanceFailed = confirmadoParam === "0" && !attendanceConfirmed;
+
   const [status, setStatus] = useState(appointment.status);
   const [startsAt, setStartsAt] = useState(appointment.starts_at);
   const [customerName, setCustomerName] = useState(appointment.customer_name);
@@ -262,6 +269,29 @@ export function ManageBookingClient({
       </CardHeader>
 
       <CardContent className="space-y-5">
+        {attendanceConfirmed && (
+          <div
+            className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"
+            data-testid="attendance-confirmed-banner"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>Presença confirmada. Até lá!</span>
+          </div>
+        )}
+
+        {attendanceFailed && (
+          <div
+            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300"
+            data-testid="attendance-failed-banner"
+          >
+            <XCircle className="h-4 w-4 shrink-0" />
+            <span>
+              Não foi possível confirmar sua presença. Se o link expirou,
+              cancele ou reagende abaixo.
+            </span>
+          </div>
+        )}
+
         <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-800 dark:bg-slate-950">
           <div className="flex justify-between gap-4">
             <span className="text-slate-500 dark:text-slate-400">Serviço</span>

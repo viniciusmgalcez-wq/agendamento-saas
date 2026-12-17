@@ -162,6 +162,7 @@ export interface PublicAppointmentView {
   ends_at: string;
   status: AppointmentStatus;
   notes: string | null;
+  customer_confirmed_at?: string | null;
   service_name: string;
   duration_minutes: number;
   price_cents: number;
