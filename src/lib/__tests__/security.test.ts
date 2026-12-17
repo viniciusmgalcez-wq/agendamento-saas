@@ -5,6 +5,7 @@ import {
   isSafeWebhookUrl,
   sanitizeRedirectPath,
 } from "@/lib/security";
+import { deleteAccountSchema } from "@/lib/validations";
 
 describe("SSRF webhook URL guard", () => {
   it("allows valid public HTTPS webhook URLs", () => {
@@ -65,5 +66,37 @@ describe("ISO 27001 auth security helpers", () => {
     expect(h1).toBe(h2);
     expect(h1).toMatch(/^[a-f0-9]{16}$/);
     expect(h1).not.toContain("203.0.113.42");
+  });
+});
+
+describe("Account deletion confirmation validation", () => {
+  it("requires typing EXCLUIR and acknowledging permanence", () => {
+    expect(
+      deleteAccountSchema.safeParse({
+        confirmationText: "EXCLUIR",
+        acknowledgePermanent: true,
+      }).success
+    ).toBe(true);
+
+    expect(
+      deleteAccountSchema.safeParse({
+        confirmationText: "  excluir  ",
+        acknowledgePermanent: true,
+      }).success
+    ).toBe(true);
+
+    expect(
+      deleteAccountSchema.safeParse({
+        confirmationText: "DELETE",
+        acknowledgePermanent: true,
+      }).success
+    ).toBe(false);
+
+    expect(
+      deleteAccountSchema.safeParse({
+        confirmationText: "EXCLUIR",
+        acknowledgePermanent: false,
+      }).success
+    ).toBe(false);
   });
 });

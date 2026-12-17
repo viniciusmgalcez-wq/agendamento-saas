@@ -16,9 +16,17 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ accountDeleted?: string }>;
+}) {
   const demoMode = !isSupabaseConfigured();
-  const session = await getSessionInfo();
+  const [session, params] = await Promise.all([
+    getSessionInfo(),
+    searchParams,
+  ]);
+  const accountDeleted = params.accountDeleted === "1";
 
   return (
     <div className="grid min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)] lg:grid-cols-12">
@@ -82,7 +90,15 @@ export default async function LoginPage() {
                 página.
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
+              {accountDeleted && (
+                <div
+                  role="status"
+                  className="rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200"
+                >
+                  Sua conta e todos os seus dados foram excluídos com sucesso.
+                </div>
+              )}
               <LoginForm demoMode={demoMode} />
             </CardContent>
           </Card>

@@ -259,3 +259,17 @@ export const brandingSchema = z.object({
 });
 
 export type BrandingInput = z.infer<typeof brandingSchema>;
+
+export const deleteAccountSchema = z.object({
+  confirmationText: z
+    .string()
+    .trim()
+    .refine((val) => val.toUpperCase() === "EXCLUIR", {
+      message: 'Digite "EXCLUIR" para confirmar a exclusão da conta.',
+    }),
+  acknowledgePermanent: z.literal(true, {
+    error: "Confirme que entende que a exclusão é permanente.",
+  }),
+});
+
+export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;

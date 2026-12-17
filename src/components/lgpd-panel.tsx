@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { DashboardData } from "@/lib/queries";
 import { formatInTimezone } from "@/lib/slots";
+import { DeleteAccountSection } from "@/components/delete-account-section";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -203,6 +204,11 @@ export function LgpdPanel({ data }: { data: DashboardData }) {
           </CardDescription>
         </CardHeader>
       </Card>
+
+      <DeleteAccountSection
+        organizationName={data.organization.name}
+        userEmail={data.userEmail}
+      />
     </div>
   );
 }

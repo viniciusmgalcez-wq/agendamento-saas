@@ -7,8 +7,10 @@ import { createClient } from "@/lib/supabase/server";
 import { DEMO_SESSION_COOKIE } from "@/lib/supabase/middleware";
 import { logSecurityEvent } from "@/lib/security-audit";
 import {
+  deleteAccountSchema,
   loginSchema,
   signupSchema,
+  type DeleteAccountInput,
   type LoginInput,
   type SignupInput,
 } from "@/lib/validations";
@@ -284,4 +286,100 @@ export async function signOutAction(): Promise<void> {
   }
   await supabase.auth.signOut();
   redirect("/login");
+}
+
+/**
+ * Permanently deletes the authenticated user's account and all associated
+ * organization data (LGPD Art. 18, VI — Direito de Eliminação) after
+ * double user confirmation.
+ */
+export async function deleteAccountAction(
+  input: DeleteAccountInput
+): Promise<AuthActionResult> {
+  const parsed = deleteAccountSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      error:
+        parsed.error.issues[0]?.message ??
+        "Confirmação inválida para excluir a conta.",
+    };
+  }
+
+  if (!isSupabaseConfigured()) {
+    const cookieStore = await cookies();
+    cookieStore.delete(DEMO_SESSION_COOKIE);
+    redirect("/login?accountDeleted=1");
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Sessão expirada. Entre novamente para excluir sua conta." };
+  }
+
+  const demoEmail = (
+    process.env.NEXT_PUBLIC_DEMO_EMAIL || "demo@agendaflow.dev"
+  ).toLowerCase();
+
+  if (user.email?.toLowerCase() === demoEmail) {
+    return {
+      error:
+        "A conta de demonstração pública não pode ser excluída. Crie sua própria conta para usar esta função.",
+    };
+  }
+
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const admin = createAdminClient();
+
+  // Fetch user's organization(s) so we can delete appointments before services (ON DELETE RESTRICT)
+  const { data: orgs } = await admin
+    .from("organizations")
+    .select("id")
+    .eq("owner_id", user.id);
+
+  const orgIds = (orgs ?? []).map((o) => o.id);
+
+  await logSecurityEvent({
+    organizationId: orgIds[0] ?? null,
+    userId: user.id,
+    category: "data_privacy",
+    action: "account_deleted",
+    severity: "warning",
+    metadata: { organizations_removed: orgIds.length },
+  });
+
+  if (orgIds.length > 0) {
+    const { error: aptErr } = await admin
+      .from("appointments")
+      .delete()
+      .in("organization_id", orgIds);
+    if (aptErr) {
+      return {
+        error: "Não foi possível remover os agendamentos vinculados à conta.",
+      };
+    }
+
+    const { error: orgErr } = await admin
+      .from("organizations")
+      .delete()
+      .in("id", orgIds);
+    if (orgErr) {
+      return {
+        error: "Não foi possível remover os dados da empresa.",
+      };
+    }
+  }
+
+  const { error: deleteUserErr } = await admin.auth.admin.deleteUser(user.id);
+  if (deleteUserErr) {
+    return {
+      error: "Não foi possível excluir o usuário. Tente novamente.",
+    };
+  }
+
+  await supabase.auth.signOut();
+  redirect("/login?accountDeleted=1");
 }

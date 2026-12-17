@@ -36,6 +36,7 @@ import {
 import { AuditTimeline } from "@/components/audit-timeline";
 import { BrandMark } from "@/components/brand-logo";
 import { BrandingPanel } from "@/components/branding-panel";
+import { DeleteAccountSection } from "@/components/delete-account-section";
 import { LgpdPanel } from "@/components/lgpd-panel";
 import { ShareEmbedPanel } from "@/components/share-embed-panel";
 import { SignOutButton } from "@/components/sign-out-button";
@@ -1574,6 +1575,12 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                   </Button>
                 </CardContent>
               </Card>
+              <div className="lg:col-span-12">
+                <DeleteAccountSection
+                  organizationName={initialData.organization.name}
+                  userEmail={initialData.userEmail}
+                />
+              </div>
             </div>
           )}
         </main>
