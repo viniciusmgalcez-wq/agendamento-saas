@@ -352,7 +352,9 @@ describe("updateDemoAppointmentStatus — paridade Modo Demo (T-04, RNF-04)", ()
   it("NÃO marca refunded_at em transição forjada no_show→cancelled (RF-02, T-R01)", () => {
     const apt = getDemoState().appointments[1];
     if (!apt) throw new Error("Nenhum demo appointment disponível");
-    apt.status = "no_show";
+    // 'no_show' não é um AppointmentStatus produzido hoje; o guard é
+    // defesa-em-profundidade e opera sobre a string bruta do status.
+    (apt as unknown as { status: string }).status = "no_show";
     apt.stripe_payment_intent_id = "pi_demo_t04_4";
     apt.refunded_at = null;
 

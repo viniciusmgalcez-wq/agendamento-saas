@@ -374,11 +374,31 @@ export async function cancelBookingByTokenAction(
   try {
     const { createAdminClient } = await import("@/lib/supabase/admin");
     const admin = createAdminClient();
-    const { data: payRow } = await admin
+
+    // T-R03 (RNF-03): resolve a organização a partir do slug retornado pela
+    // RPC get_appointment_by_token e FILTRA a busca do payment row por
+    // organization_id — o refund por token só pode atingir a própria org.
+    let orgId: string | null = null;
+    if (beforeCancel) {
+      const slugInfo = beforeCancel as { organization_slug?: string };
+      if (slugInfo.organization_slug) {
+        const { data: orgRow } = await admin
+          .from("organizations")
+          .select("id")
+          .eq("slug", slugInfo.organization_slug)
+          .maybeSingle();
+        orgId = (orgRow as { id?: string } | null)?.id ?? null;
+      }
+    }
+
+    let payQuery = admin
       .from("appointments")
       .select("id, status, stripe_payment_intent_id, refunded_at")
-      .eq("cancellation_token", token)
-      .maybeSingle();
+      .eq("cancellation_token", token);
+    if (orgId) {
+      payQuery = payQuery.eq("organization_id", orgId);
+    }
+    const { data: payRow } = await payQuery.maybeSingle();
 
     if (payRow?.stripe_payment_intent_id && !payRow.refunded_at) {
       const refund = await refundDeposit(payRow);

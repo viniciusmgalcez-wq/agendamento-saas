@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const refundsCreateMock = vi.hoisted(() => vi.fn());
 const fromMock = vi.hoisted(() => vi.fn());
 const isStripeConfiguredMock = vi.hoisted(() => vi.fn(() => true));
+const isSupabaseConfiguredMock = vi.hoisted(() => vi.fn(() => true));
+const revalidatePathMock = vi.hoisted(() => vi.fn());
+const createClientMock = vi.hoisted(() => vi.fn());
 
 // Mock do construtor Stripe: apenas o método usado pelo refundDeposit
 // (refunds.create). Nenhuma chamada de rede acontece nos testes.
@@ -17,11 +20,35 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ from: fromMock }),
 }));
 
+vi.mock("@/lib/supabase/server", () => ({ createClient: createClientMock }));
+
 vi.mock("@/lib/env", () => ({
   isStripeConfigured: isStripeConfiguredMock,
+  isSupabaseConfigured: isSupabaseConfiguredMock,
+  getAppUrl: vi.fn(() => "http://localhost:3000"),
+}));
+
+vi.mock("next/cache", () => ({ revalidatePath: revalidatePathMock }));
+
+vi.mock("next/headers", () => ({
+  headers: vi.fn(async () => ({ get: () => null })),
+}));
+
+vi.mock("@/lib/email", () => ({
+  sendBookingConfirmationEmail: vi.fn(async () => undefined),
+  sendWaitlistOpeningEmail: vi.fn(async () => undefined),
+}));
+
+vi.mock("@/lib/queries", () => ({
+  getBusySlotsForOrg: vi.fn(async () => []),
+}));
+
+vi.mock("@/lib/webhooks", () => ({
+  dispatchOrganizationWebhooks: vi.fn(async () => undefined),
 }));
 
 import { refundDeposit } from "@/lib/stripe";
+import { cancelBookingByTokenAction } from "@/app/actions/booking";
 import {
   cancelDemoAppointmentByToken,
   getDemoState,
@@ -282,5 +309,124 @@ describe("cancelDemoAppointmentByToken — paridade Modo Demo (RNF-04)", () => {
 
     expect(cancelDemoAppointmentByToken(tokenCompleted)).toBe(false);
     expect(before.status).toBe("completed");
+  });
+});
+
+describe("cancelBookingByTokenAction — filtro de organização no refund (T-R03, RNF-03)", () => {
+  const TOKEN = "99999999-9999-4999-8999-999999999991";
+
+  interface AdminQuery {
+    table: string;
+    op: "select" | "update";
+    filters: Array<[string, unknown]>;
+  }
+
+  beforeEach(() => {
+    refundsCreateMock.mockReset();
+    refundsCreateMock.mockResolvedValue({ id: "re_test_2", status: "succeeded" });
+    fromMock.mockReset();
+    isStripeConfiguredMock.mockReturnValue(true);
+    isSupabaseConfiguredMock.mockReturnValue(true);
+    revalidatePathMock.mockReset();
+    createClientMock.mockReset();
+  });
+
+  it("filtra a busca do payment row por organization_id resolvido do slug (T-R03)", async () => {
+    const adminQueries: AdminQuery[] = [];
+
+    fromMock.mockImplementation((table: string) => {
+      const q: AdminQuery = { table, op: "select", filters: [] };
+      adminQueries.push(q);
+      const builder: Record<string, unknown> = {
+        select() {
+          return builder;
+        },
+        eq(column: string, value: unknown) {
+          q.filters.push([column, value]);
+          return builder;
+        },
+        is(column: string, value: unknown) {
+          q.filters.push([column, value]);
+          return builder;
+        },
+        update() {
+          q.op = "update";
+          return builder;
+        },
+        maybeSingle() {
+          return Promise.resolve(resolveAdmin(table, q));
+        },
+        then(
+          res: (v: unknown) => unknown,
+          rej: (e: unknown) => unknown
+        ) {
+          return Promise.resolve(resolveAdmin(table, q)).then(res, rej);
+        },
+      };
+      return builder;
+    });
+
+    function resolveAdmin(table: string, q: AdminQuery) {
+      if (table === "organizations") {
+        // slug → organização do token
+        return { data: { id: "org-1" }, error: null };
+      }
+      if (table === "appointments") {
+        if (q.op === "update") {
+          // claim de idempotência do refundDeposit: transição pega
+          return { data: [{ id: "apt-token-1" }], error: null };
+        }
+        return {
+          data: {
+            id: "apt-token-1",
+            status: "cancelled",
+            stripe_payment_intent_id: "pi_token_1",
+            refunded_at: null,
+          },
+          error: null,
+        };
+      }
+      return { data: null, error: null };
+    }
+
+    const serverRpc = vi.fn(async (fn: string) => {
+      if (fn === "get_appointment_by_token") {
+        return {
+          data: {
+            starts_at: "2027-06-15T12:00:00.000Z",
+            organization_slug: "clinica-aurora",
+            organization_timezone: "America/Sao_Paulo",
+          },
+          error: null,
+        };
+      }
+      // cancel_appointment_by_token: cancel efetivado
+      return { data: { id: "apt-token-1", status: "cancelled" }, error: null };
+    });
+    createClientMock.mockResolvedValue({ rpc: serverRpc });
+
+    const result = await cancelBookingByTokenAction(TOKEN, "clinica-aurora");
+
+    expect(result).toEqual({ ok: true });
+
+    // A organização é resolvida a partir do slug retornado pela RPC
+    const orgSelect = adminQueries.find((q) => q.table === "organizations");
+    expect(orgSelect).toBeDefined();
+    expect(orgSelect!.filters).toContainEqual(["slug", "clinica-aurora"]);
+
+    // A busca do payment row NÃO usa só cancellation_token: deve filtrar
+    // organization_id (RNF-03/T-R03)
+    const paySelect = adminQueries.find(
+      (q) => q.table === "appointments" && q.op === "select"
+    );
+    expect(paySelect).toBeDefined();
+    expect(paySelect!.filters).toContainEqual(["cancellation_token", TOKEN]);
+    expect(paySelect!.filters).toContainEqual(["organization_id", "org-1"]);
+
+    // Com o payment row encontrado, o refund integral ocorre
+    expect(refundsCreateMock).toHaveBeenCalledTimes(1);
+    expect(refundsCreateMock).toHaveBeenCalledWith({
+      payment_intent: "pi_token_1",
+    });
   });
 });
