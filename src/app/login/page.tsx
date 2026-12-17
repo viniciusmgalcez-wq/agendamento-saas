@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { isSupabaseConfigured } from "@/lib/env";
+import { getSessionInfo } from "@/lib/auth-session";
 import { BrandMark, BrandWordmark } from "@/components/brand-logo";
 import { LoginForm } from "@/components/login-form";
+import { SignOutButton } from "@/components/sign-out-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   Card,
@@ -14,8 +16,9 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export default function LoginPage() {
+export default async function LoginPage() {
   const demoMode = !isSupabaseConfigured();
+  const session = await getSessionInfo();
 
   return (
     <div className="grid min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)] lg:grid-cols-12">
@@ -61,7 +64,10 @@ export default function LoginPage() {
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Voltar para o início
           </Link>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            {session.authenticated && <SignOutButton label="Sair" />}
+            <ThemeToggle />
+          </div>
         </div>
 
         <main id="main-content" className="w-full max-w-md">

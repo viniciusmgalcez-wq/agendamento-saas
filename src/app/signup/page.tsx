@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { BrandMark, BrandWordmark } from "@/components/brand-logo";
+import { getSessionInfo } from "@/lib/auth-session";
+import { SignOutButton } from "@/components/sign-out-button";
 import { SignupForm } from "@/components/signup-form";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
@@ -11,7 +13,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-export default function SignupPage() {
+export const dynamic = "force-dynamic";
+
+export default async function SignupPage() {
+  const session = await getSessionInfo();
+
   return (
     <div className="grid min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)] lg:grid-cols-12">
       {/* Coluna Visual (Desktop) */}
@@ -56,7 +62,10 @@ export default function SignupPage() {
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Voltar para o login
           </Link>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            {session.authenticated && <SignOutButton label="Sair" />}
+            <ThemeToggle />
+          </div>
         </div>
 
         <main id="main-content" className="w-full max-w-md">

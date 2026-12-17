@@ -12,6 +12,8 @@ import {
   Palette,
 } from "lucide-react";
 import { BrandWordmark } from "@/components/brand-logo";
+import { SignOutButton } from "@/components/sign-out-button";
+import { getSessionInfo } from "@/lib/auth-session";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -105,7 +107,11 @@ const PLANS = [
   },
 ];
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const session = await getSessionInfo();
+
   return (
     <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)]">
       {/* Cabeçalho */}
@@ -141,12 +147,24 @@ export default function HomePage() {
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
             </Link>
-            <Link href="/login">
-              <Button variant="primary" size="sm">
-                Entrar
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </Link>
+            {session.authenticated ? (
+              <>
+                <Link href="/dashboard">
+                  <Button variant="primary" size="sm">
+                    Meu Painel
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </Link>
+                <SignOutButton label="Sair" hideLabelOnMobile />
+              </>
+            ) : (
+              <Link href="/login">
+                <Button variant="primary" size="sm">
+                  Entrar
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </Link>
+            )}
           </div>
         </div>
       </header>

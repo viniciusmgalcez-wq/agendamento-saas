@@ -50,5 +50,12 @@ test.describe("Fluxo E2E de Agendamento, Autoatendimento e Login Demo", () => {
     await expect(themeToggle).toBeVisible();
     await themeToggle.click();
     await expect(page.locator("html")).toHaveClass(/dark/);
+
+    // Verifica botão "Sair" no topo do painel, na página inicial e faz logout
+    await expect(page.getByTestId("sign-out-button")).toBeVisible();
+    await page.goto("/");
+    await expect(page.getByTestId("sign-out-button")).toBeVisible();
+    await page.getByTestId("sign-out-button").click();
+    await page.waitForURL("**/login");
   });
 });

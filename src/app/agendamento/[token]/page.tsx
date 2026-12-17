@@ -4,9 +4,12 @@ import {
   getPublicAppointmentByToken,
   getPublicOrganizationBySlug,
 } from "@/lib/queries";
+import { getSessionInfo } from "@/lib/auth-session";
 import { BrandWordmark } from "@/components/brand-logo";
 import { ManageBookingClient } from "@/components/manage-booking-client";
+import { SignOutButton } from "@/components/sign-out-button";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +25,10 @@ export default async function ManageAppointmentPage({
     notFound();
   }
 
-  const organization = await getPublicOrganizationBySlug(
-    appointment.organization_slug
-  );
+  const [organization, session] = await Promise.all([
+    getPublicOrganizationBySlug(appointment.organization_slug),
+    getSessionInfo(),
+  ]);
   const serverNowIso = new Date().toISOString();
 
   return (
@@ -34,7 +38,19 @@ export default async function ManageAppointmentPage({
           <Link href="/" aria-label="AgendaFlow — Página inicial">
             <BrandWordmark subtitle={null} />
           </Link>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            {session.authenticated && (
+              <>
+                <Link href="/dashboard" className="hidden sm:inline-flex">
+                  <Button variant="ghost" size="sm">
+                    Painel
+                  </Button>
+                </Link>
+                <SignOutButton label="Sair" hideLabelOnMobile />
+              </>
+            )}
+          </div>
         </div>
       </header>
 

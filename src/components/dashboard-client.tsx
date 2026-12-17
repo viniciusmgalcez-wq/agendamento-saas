@@ -38,6 +38,7 @@ import { BrandMark } from "@/components/brand-logo";
 import { BrandingPanel } from "@/components/branding-panel";
 import { LgpdPanel } from "@/components/lgpd-panel";
 import { ShareEmbedPanel } from "@/components/share-embed-panel";
+import { SignOutButton } from "@/components/sign-out-button";
 import { StaffPanel } from "@/components/staff-panel";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { WebhooksPanel } from "@/components/webhooks-panel";
@@ -659,6 +660,7 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
               </Link>
+              <SignOutButton label="Sair" hideLabelOnMobile />
             </div>
           </div>
         </header>

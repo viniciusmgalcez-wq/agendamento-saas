@@ -1,10 +1,17 @@
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { BrandWordmark } from "@/components/brand-logo";
+import { SignOutButton } from "@/components/sign-out-button";
+import { getSessionInfo } from "@/lib/auth-session";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-export default function PrivacyPolicyPage() {
+export const dynamic = "force-dynamic";
+
+export default async function PrivacyPolicyPage() {
+  const session = await getSessionInfo();
+
   return (
     <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)]">
       <header className="border-b border-[var(--border-subtle)] bg-[var(--surface-card)]">
@@ -12,8 +19,18 @@ export default function PrivacyPolicyPage() {
           <Link href="/" aria-label="AgendaFlow — Página inicial">
             <BrandWordmark subtitle={null} />
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <ThemeToggle />
+            {session.authenticated && (
+              <>
+                <Link href="/dashboard" className="hidden sm:inline-flex">
+                  <Button variant="ghost" size="sm">
+                    Painel
+                  </Button>
+                </Link>
+                <SignOutButton label="Sair" hideLabelOnMobile />
+              </>
+            )}
             <Link
               href="/"
               className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"

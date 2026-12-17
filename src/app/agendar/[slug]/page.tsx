@@ -4,12 +4,15 @@ import { TZDate } from "@date-fns/tz";
 import { addDays, format } from "date-fns";
 import { Globe, ShieldCheck } from "lucide-react";
 import { getBusySlotsForOrg, getPublicOrganizationBySlug } from "@/lib/queries";
+import { getSessionInfo } from "@/lib/auth-session";
 import { normalizeThemeConfig } from "@/lib/branding";
 import { getDayUtcRange } from "@/lib/slots";
 import { BookingFlow } from "@/components/booking-flow";
 import { BrandMark } from "@/components/brand-logo";
+import { SignOutButton } from "@/components/sign-out-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +54,10 @@ export default async function PublicBookingPage({ params }: PageProps) {
   }
 
   const { from, to } = getDayUtcRange(initialDateStr, organization.timezone);
-  const initialBusySlots = await getBusySlotsForOrg(slug, from, to);
+  const [initialBusySlots, session] = await Promise.all([
+    getBusySlotsForOrg(slug, from, to),
+    getSessionInfo(),
+  ]);
   const brand = normalizeThemeConfig(organization.theme_config);
 
   return (
@@ -89,6 +95,16 @@ export default async function PublicBookingPage({ params }: PageProps) {
               Fuso: {organization.timezone}
             </Badge>
             <ThemeToggle />
+            {session.authenticated && (
+              <>
+                <Link href="/dashboard" className="hidden sm:inline-flex">
+                  <Button variant="ghost" size="sm">
+                    Painel
+                  </Button>
+                </Link>
+                <SignOutButton label="Sair" hideLabelOnMobile />
+              </>
+            )}
           </div>
         </div>
       </header>
