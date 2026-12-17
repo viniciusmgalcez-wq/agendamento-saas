@@ -184,6 +184,7 @@ export async function updateAvailabilityAction(
     start_time: r.start_time,
     end_time: r.end_time,
     enabled: r.enabled,
+    breaks: r.breaks ?? [],
   }));
 
   const { error } = await supabase

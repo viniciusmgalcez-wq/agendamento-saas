@@ -159,6 +159,46 @@ describe("calculateAvailableSlots", () => {
     expect(slots).toEqual([]);
   });
 
+  it("excludes slots overlapping daily breaks (lunch and custom pauses)", () => {
+    const rulesWithBreaks: AvailabilityRule[] = [
+      {
+        day_of_week: 1,
+        start_time: "09:00",
+        end_time: "15:00",
+        enabled: true,
+        breaks: [
+          { label: "Almoço", start_time: "12:00", end_time: "13:00" },
+          { label: "Café", start_time: "10:30", end_time: "11:00" },
+        ],
+      },
+    ];
+
+    const slots = calculateAvailableSlots({
+      dateStr: "2026-12-21",
+      timezone: "America/Sao_Paulo",
+      durationMinutes: 60,
+      availabilityRules: rulesWithBreaks,
+      busySlots: [],
+      now: new Date("2026-12-20T12:00:00.000Z"),
+      stepMinutes: 30,
+    });
+
+    // 09:00-10:00 -> FREE
+    // 09:30-10:30 -> FREE (touches 10:30 coffee)
+    // 10:00..10:30 -> BLOCKED by Café (10:30-11:00)
+    // 11:00-12:00 -> FREE (touches 12:00 lunch)
+    // 11:30..12:30 -> BLOCKED by Almoço (12:00-13:00)
+    // 13:00-14:00, 13:30-14:30, 14:00-15:00 -> FREE
+    expect(slots.map((s) => s.label)).toEqual([
+      "09:00",
+      "09:30",
+      "11:00",
+      "13:00",
+      "13:30",
+      "14:00",
+    ]);
+  });
+
   it("enforces minimum lead time relative to now", () => {
     const slots = calculateAvailableSlots({
       dateStr: "2026-12-21",

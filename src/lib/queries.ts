@@ -239,6 +239,7 @@ export async function getDashboardData(): Promise<DashboardData | null> {
         ...existing,
         start_time: existing.start_time.slice(0, 5),
         end_time: existing.end_time.slice(0, 5),
+        breaks: Array.isArray(existing.breaks) ? existing.breaks : [],
       };
     }
     return {
@@ -246,6 +247,10 @@ export async function getDashboardData(): Promise<DashboardData | null> {
       start_time: "09:00",
       end_time: "18:00",
       enabled: day >= 1 && day <= 5,
+      breaks:
+        day >= 1 && day <= 5
+          ? [{ label: "Almoço", start_time: "12:00", end_time: "13:00" }]
+          : [],
     };
   });
 

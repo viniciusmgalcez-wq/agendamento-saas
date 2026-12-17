@@ -48,6 +48,14 @@ export interface Service {
   created_at?: string;
 }
 
+export interface AvailabilityBreak {
+  label: string;
+  /** Format: HH:mm (24h) */
+  start_time: string;
+  /** Format: HH:mm (24h) */
+  end_time: string;
+}
+
 export interface AvailabilityRule {
   id?: string;
   organization_id?: string;
@@ -58,6 +66,7 @@ export interface AvailabilityRule {
   /** Format: HH:mm (24h) */
   end_time: string;
   enabled: boolean;
+  breaks?: AvailabilityBreak[];
 }
 
 export interface AvailabilityOverride {

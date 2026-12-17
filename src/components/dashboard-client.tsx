@@ -30,6 +30,7 @@ import {
   ShieldCheck,
   Menu,
   X,
+  Coffee,
 } from "lucide-react";
 import { AuditTimeline } from "@/components/audit-timeline";
 import { LgpdPanel } from "@/components/lgpd-panel";
@@ -118,8 +119,74 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
 
   // Availability state
   const [rules, setRules] = useState<AvailabilityRule[]>(
-    initialData.availabilityRules
+    initialData.availabilityRules.map((r) => ({
+      ...r,
+      breaks: r.breaks ?? [],
+    }))
   );
+
+  const handleAddBreak = (dayIdx: number, preset?: { label: string; start_time: string; end_time: string }) => {
+    setRules((prev) => {
+      const next = [...prev];
+      const current = next[dayIdx];
+      const existing = current.breaks ?? [];
+      const newBreak = preset ?? {
+        label: existing.length === 0 ? "Almoço" : "Intervalo",
+        start_time: existing.length === 0 ? "12:00" : "15:00",
+        end_time: existing.length === 0 ? "13:00" : "15:30",
+      };
+      next[dayIdx] = { ...current, breaks: [...existing, newBreak] };
+      return next;
+    });
+  };
+
+  const handleUpdateBreak = (
+    dayIdx: number,
+    breakIdx: number,
+    field: "label" | "start_time" | "end_time",
+    value: string
+  ) => {
+    setRules((prev) => {
+      const next = [...prev];
+      const current = next[dayIdx];
+      const nextBreaks = [...(current.breaks ?? [])];
+      nextBreaks[breakIdx] = { ...nextBreaks[breakIdx], [field]: value };
+      next[dayIdx] = { ...current, breaks: nextBreaks };
+      return next;
+    });
+  };
+
+  const handleRemoveBreak = (dayIdx: number, breakIdx: number) => {
+    setRules((prev) => {
+      const next = [...prev];
+      const current = next[dayIdx];
+      next[dayIdx] = {
+        ...current,
+        breaks: (current.breaks ?? []).filter((_, i) => i !== breakIdx),
+      };
+      return next;
+    });
+  };
+
+  const handleApplyLunchToAllActive = () => {
+    setRules((prev) =>
+      prev.map((rule) => {
+        if (!rule.enabled) return rule;
+        const existing = rule.breaks ?? [];
+        const hasLunch = existing.some(
+          (b) => b.label.toLowerCase().includes("almoço") || (b.start_time === "12:00" && b.end_time === "13:00")
+        );
+        if (hasLunch) return rule;
+        return {
+          ...rule,
+          breaks: [
+            ...existing,
+            { label: "Almoço", start_time: "12:00", end_time: "13:00" },
+          ],
+        };
+      })
+    );
+  };
 
   // Override form state
   const [overrideDate, setOverrideDate] = useState("");
@@ -1069,63 +1136,147 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
           {activeTab === "availability" && (
             <Card>
               <CardHeader>
-                <CardTitle>Disponibilidade semanal</CardTitle>
-                <CardDescription>
-                  Defina os dias e horários em que clientes podem agendar no fuso{" "}
-                  {initialData.organization.timezone}.
-                </CardDescription>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <CardTitle>Disponibilidade semanal e intervalos</CardTitle>
+                    <CardDescription>
+                      Configure expediente, horário de almoço e pausas personalizadas no fuso{" "}
+                      {initialData.organization.timezone}.
+                    </CardDescription>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleApplyLunchToAllActive}
+                  >
+                    <Coffee className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                    Aplicar almoço (12:00–13:00) aos dias ativos
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
-                {rules.map((rule, idx) => (
-                  <div
-                    key={rule.day_of_week}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-slate-200 px-4 py-3 dark:border-slate-800"
-                  >
-                    <label className="flex min-w-[170px] cursor-pointer items-center gap-3">
-                      <input
-                        type="checkbox"
-                        checked={rule.enabled}
-                        onChange={(e) => {
-                          const next = [...rules];
-                          next[idx] = { ...rule, enabled: e.target.checked };
-                          setRules(next);
-                        }}
-                        className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
-                      />
-                      <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
-                        {DAY_NAMES_PT[rule.day_of_week]}
-                      </span>
-                    </label>
+                {rules.map((rule, idx) => {
+                  const dayBreaks = rule.breaks ?? [];
+                  return (
+                    <div
+                      key={rule.day_of_week}
+                      className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <label className="flex min-w-[160px] cursor-pointer items-center gap-3">
+                          <input
+                            type="checkbox"
+                            checked={rule.enabled}
+                            onChange={(e) => {
+                              const next = [...rules];
+                              next[idx] = { ...rule, enabled: e.target.checked };
+                              setRules(next);
+                            }}
+                            className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+                          />
+                          <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            {DAY_NAMES_PT[rule.day_of_week]}
+                          </span>
+                        </label>
 
-                    <div className="flex items-center gap-2">
-                      <Input
-                        type="time"
-                        aria-label={`Início ${DAY_NAMES_PT[rule.day_of_week]}`}
-                        disabled={!rule.enabled}
-                        value={rule.start_time}
-                        onChange={(e) => {
-                          const next = [...rules];
-                          next[idx] = { ...rule, start_time: e.target.value };
-                          setRules(next);
-                        }}
-                        className="w-32"
-                      />
-                      <span className="text-xs text-slate-400">até</span>
-                      <Input
-                        type="time"
-                        aria-label={`Término ${DAY_NAMES_PT[rule.day_of_week]}`}
-                        disabled={!rule.enabled}
-                        value={rule.end_time}
-                        onChange={(e) => {
-                          const next = [...rules];
-                          next[idx] = { ...rule, end_time: e.target.value };
-                          setRules(next);
-                        }}
-                        className="w-32"
-                      />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Input
+                            type="time"
+                            aria-label={`Início ${DAY_NAMES_PT[rule.day_of_week]}`}
+                            disabled={!rule.enabled}
+                            value={rule.start_time}
+                            onChange={(e) => {
+                              const next = [...rules];
+                              next[idx] = { ...rule, start_time: e.target.value };
+                              setRules(next);
+                            }}
+                            className="w-32"
+                          />
+                          <span className="text-xs text-slate-400">até</span>
+                          <Input
+                            type="time"
+                            aria-label={`Término ${DAY_NAMES_PT[rule.day_of_week]}`}
+                            disabled={!rule.enabled}
+                            value={rule.end_time}
+                            onChange={(e) => {
+                              const next = [...rules];
+                              next[idx] = { ...rule, end_time: e.target.value };
+                              setRules(next);
+                            }}
+                            className="w-32"
+                          />
+                          {rule.enabled && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleAddBreak(idx)}
+                            >
+                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                              Intervalo
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+
+                      {rule.enabled && dayBreaks.length > 0 && (
+                        <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800/80">
+                          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                            Intervalos / Pausas bloqueadas neste dia
+                          </p>
+                          {dayBreaks.map((brk, bIdx) => (
+                            <div
+                              key={bIdx}
+                              className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/60"
+                            >
+                              <Input
+                                value={brk.label}
+                                onChange={(e) =>
+                                  handleUpdateBreak(idx, bIdx, "label", e.target.value)
+                                }
+                                placeholder="Ex.: Almoço, Café, Reunião"
+                                aria-label={`Nome do intervalo ${bIdx + 1} de ${DAY_NAMES_PT[rule.day_of_week]}`}
+                                className="h-8 w-40 flex-1 min-w-[130px] sm:flex-none"
+                              />
+                              <div className="flex items-center gap-1.5">
+                                <Input
+                                  type="time"
+                                  value={brk.start_time}
+                                  onChange={(e) =>
+                                    handleUpdateBreak(idx, bIdx, "start_time", e.target.value)
+                                  }
+                                  aria-label={`Início do intervalo ${brk.label}`}
+                                  className="h-8 w-28"
+                                />
+                                <span className="text-xs text-slate-400">até</span>
+                                <Input
+                                  type="time"
+                                  value={brk.end_time}
+                                  onChange={(e) =>
+                                    handleUpdateBreak(idx, bIdx, "end_time", e.target.value)
+                                  }
+                                  aria-label={`Término do intervalo ${brk.label}`}
+                                  className="h-8 w-28"
+                                />
+                              </div>
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                aria-label={`Remover intervalo ${brk.label}`}
+                                onClick={() => handleRemoveBreak(idx, bIdx)}
+                                className="h-8 w-8 ml-auto"
+                              >
+                                <Trash2 className="h-3.5 w-3.5 text-slate-400 hover:text-red-600" aria-hidden="true" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
 
                 <Button
                   variant="primary"
@@ -1133,7 +1284,7 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                   disabled={isPending}
                 >
                   {isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                  Salvar disponibilidade
+                  Salvar disponibilidade e intervalos
                 </Button>
               </CardContent>
             </Card>

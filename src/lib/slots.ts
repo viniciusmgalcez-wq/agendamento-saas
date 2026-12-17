@@ -83,6 +83,7 @@ export function calculateAvailableSlots({
 
   let startTimeStr: string;
   let endTimeStr: string;
+  let dayBreaks: Array<{ start_time: string; end_time: string }> = [];
 
   const override = availabilityOverrides.find((ov) => ov.override_date === dateStr);
   if (override) {
@@ -103,6 +104,7 @@ export function calculateAvailableSlots({
     }
     startTimeStr = rule.start_time;
     endTimeStr = rule.end_time;
+    dayBreaks = rule.breaks ?? [];
   }
 
   const startTotalMinutes = parseTimeToMinutes(startTimeStr);
@@ -123,12 +125,46 @@ export function calculateAvailableSlots({
   const windowEndMs = windowEnd.getTime();
   const minAllowedStartMs = addMinutes(now, minLeadTimeMinutes).getTime();
 
-  const parsedBusy = busySlots
-    .map((slot) => ({
-      startMs: new Date(slot.starts_at).getTime(),
-      endMs: new Date(slot.ends_at).getTime(),
-    }))
-    .filter((s) => !Number.isNaN(s.startMs) && !Number.isNaN(s.endMs) && s.endMs > s.startMs);
+  const breakIntervals = dayBreaks
+    .map((brk) => {
+      const bStartMin = parseTimeToMinutes(brk.start_time);
+      const bEndMin = parseTimeToMinutes(brk.end_time);
+      if (Number.isNaN(bStartMin) || Number.isNaN(bEndMin) || bEndMin <= bStartMin) {
+        return null;
+      }
+      const bStart = new TZDate(
+        year,
+        month,
+        day,
+        Math.floor(bStartMin / 60),
+        bStartMin % 60,
+        0,
+        timezone
+      );
+      const bEnd = new TZDate(
+        year,
+        month,
+        day,
+        Math.floor(bEndMin / 60),
+        bEndMin % 60,
+        0,
+        timezone
+      );
+      return { startMs: bStart.getTime(), endMs: bEnd.getTime() };
+    })
+    .filter((b): b is { startMs: number; endMs: number } => b !== null);
+
+  const parsedBusy = [
+    ...busySlots
+      .map((slot) => ({
+        startMs: new Date(slot.starts_at).getTime(),
+        endMs: new Date(slot.ends_at).getTime(),
+      }))
+      .filter(
+        (s) => !Number.isNaN(s.startMs) && !Number.isNaN(s.endMs) && s.endMs > s.startMs
+      ),
+    ...breakIntervals,
+  ];
 
   const totalBlockMinutes = durationMinutes + bufferMinutes;
   const available: AvailableSlot[] = [];

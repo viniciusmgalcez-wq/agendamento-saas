@@ -72,17 +72,40 @@ export const serviceSchema = z.object({
 
 export type ServiceInput = z.infer<typeof serviceSchema>;
 
+export const availabilityBreakSchema = z
+  .object({
+    label: z.string().trim().min(1, "Informe o nome do intervalo").max(40),
+    start_time: z.string().regex(/^\d{2}:\d{2}$/, "Formato HH:mm"),
+    end_time: z.string().regex(/^\d{2}:\d{2}$/, "Formato HH:mm"),
+  })
+  .refine((data) => data.end_time > data.start_time, {
+    message: "Término do intervalo deve ser maior que o início",
+    path: ["end_time"],
+  });
+
 export const availabilityRuleSchema = z
   .object({
     day_of_week: z.number().int().min(0).max(6),
     start_time: z.string().regex(/^\d{2}:\d{2}$/, "Formato HH:mm"),
     end_time: z.string().regex(/^\d{2}:\d{2}$/, "Formato HH:mm"),
     enabled: z.boolean(),
+    breaks: z.array(availabilityBreakSchema).max(6).default([]),
   })
   .refine((data) => !data.enabled || data.end_time > data.start_time, {
     message: "Horário de término deve ser maior que o de início",
     path: ["end_time"],
-  });
+  })
+  .refine(
+    (data) =>
+      !data.enabled ||
+      data.breaks.every(
+        (b) => b.start_time >= data.start_time && b.end_time <= data.end_time
+      ),
+    {
+      message: "Todos os intervalos devem estar dentro do horário de expediente",
+      path: ["breaks"],
+    }
+  );
 
 export const updateAvailabilitySchema = z.object({
   rules: z.array(availabilityRuleSchema).length(7),

@@ -123,22 +123,48 @@ export async function signUpAction(input: SignupInput): Promise<AuthActionResult
     redirect("/dashboard");
   }
 
-  const supabase = await createClient();
-  const { data: authData, error: authError } = await supabase.auth.signUp({
-    email: parsed.data.email,
-    password: parsed.data.password,
-  });
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const admin = createAdminClient();
 
-  if (authError || !authData.user) {
+  // Check slug availability BEFORE creating auth user to avoid orphan accounts
+  const { data: existingSlug } = await admin
+    .from("organizations")
+    .select("id")
+    .eq("slug", parsed.data.slug)
+    .maybeSingle();
+
+  if (existingSlug) {
+    return { error: "Este link público (slug) já está em uso. Escolha outro." };
+  }
+
+  // Create confirmed user via Admin API so onboarding succeeds cleanly without RLS failure
+  const { data: createdAuth, error: authError } =
+    await admin.auth.admin.createUser({
+      email: parsed.data.email,
+      password: parsed.data.password,
+      email_confirm: true,
+      user_metadata: { organization_name: parsed.data.organizationName },
+    });
+
+  if (authError || !createdAuth.user) {
+    const msg = authError?.message ?? "";
+    if (msg.toLowerCase().includes("already") || msg.toLowerCase().includes("registered")) {
+      return {
+        error: "Este e-mail já está cadastrado. Faça login ou use outro e-mail.",
+      };
+    }
     return {
-      error: authError?.message || "Não foi possível criar a conta.",
+      error: msg || "Não foi possível criar a conta.",
     };
   }
 
-  const { data: org, error: orgError } = await supabase
+  const userId = createdAuth.user.id;
+
+  // Provision tenant organization + starter service + default Mon-Fri schedule with lunch break
+  const { data: org, error: orgError } = await admin
     .from("organizations")
     .insert({
-      owner_id: authData.user.id,
+      owner_id: userId,
       name: parsed.data.organizationName,
       slug: parsed.data.slug,
       timezone: parsed.data.timezone,
@@ -148,6 +174,8 @@ export async function signUpAction(input: SignupInput): Promise<AuthActionResult
     .single();
 
   if (orgError || !org) {
+    // Rollback auth user if organization creation failed
+    await admin.auth.admin.deleteUser(userId);
     return {
       error:
         orgError?.code === "23505"
@@ -157,25 +185,47 @@ export async function signUpAction(input: SignupInput): Promise<AuthActionResult
   }
 
   await Promise.all([
-    supabase.from("services").insert({
+    admin.from("services").insert({
       organization_id: org.id,
       name: "Atendimento Padrão",
       description: "Sessão inicial configurada automaticamente.",
       duration_minutes: 60,
       buffer_minutes: 0,
       price_cents: 15000,
+      deposit_cents: 0,
       active: true,
     }),
-    supabase.from("availability_rules").insert(
+    admin.from("availability_rules").insert(
       [1, 2, 3, 4, 5].map((day) => ({
         organization_id: org.id,
         day_of_week: day,
         start_time: "09:00",
         end_time: "18:00",
         enabled: true,
+        breaks: [{ label: "Almoço", start_time: "12:00", end_time: "13:00" }],
       }))
     ),
   ]);
+
+  // Sign in immediately to issue HTTPOnly session cookies
+  const supabase = await createClient();
+  const { error: signInErr } = await supabase.auth.signInWithPassword({
+    email: parsed.data.email,
+    password: parsed.data.password,
+  });
+
+  await logSecurityEvent({
+    organizationId: org.id,
+    userId,
+    category: "auth",
+    action: "signup_password_success",
+    severity: "info",
+    metadata: { slug: parsed.data.slug },
+  });
+
+  if (signInErr) {
+    redirect("/login");
+  }
 
   redirect("/dashboard");
 }
