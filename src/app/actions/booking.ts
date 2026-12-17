@@ -10,6 +10,7 @@ import {
   cancelDemoAppointmentByToken,
   createDemoAppointment,
   getDemoAppointmentByToken,
+  getDemoState,
   joinDemoWaitlist,
   popDemoNextWaitlist,
   rescheduleDemoAppointmentByToken,
@@ -58,6 +59,10 @@ export interface CreateBookingResult {
     staffName?: string | null;
     startsAtUtc: string;
     endsAtUtc: string;
+    /** T-05 (RF-04): serviço tem sinal e Stripe não está configurado — sinal será pago no local. */
+    payOnSite?: boolean;
+    /** T-05: valor do sinal em centavos, para exibição leiga do aviso. */
+    depositCents?: number;
   };
 }
 
@@ -127,6 +132,12 @@ export async function createBookingAction(
     revalidatePath(`/agendar/${input.orgSlug}`);
     revalidatePath("/dashboard");
 
+    // T-05 (RF-04): paridade demo — sinal configurado sem pagamento online
+    // significa sinal pago no local, comunicado no retorno.
+    const demoDepositCents =
+      getDemoState().services.find((s) => s.id === input.serviceId)
+        ?.deposit_cents ?? 0;
+
     return {
       ok: true,
       booking: {
@@ -138,6 +149,8 @@ export async function createBookingAction(
         staffName: result.appointment.staff_name ?? null,
         startsAtUtc: result.appointment.starts_at,
         endsAtUtc: result.appointment.ends_at,
+        payOnSite: demoDepositCents > 0,
+        depositCents: demoDepositCents,
       },
     };
   }
@@ -268,6 +281,11 @@ export async function createBookingAction(
   revalidatePath(`/agendar/${input.orgSlug}`);
   revalidatePath("/dashboard");
 
+  // T-05 (RF-04): sinal configurado e Stripe NÃO configurado (produção atual) —
+  // o RPC já confirmou direto (p_require_payment=false); o retorno comunica
+  // que o sinal será pago no local. Nunca fica preso em pending_payment.
+  const payOnSite = !requirePayment && created.deposit_cents > 0;
+
   return {
     ok: true,
     booking: {
@@ -279,6 +297,8 @@ export async function createBookingAction(
       staffName: created.staff_name ?? null,
       startsAtUtc: created.starts_at,
       endsAtUtc: created.ends_at,
+      payOnSite,
+      depositCents: created.deposit_cents,
     },
   };
 }

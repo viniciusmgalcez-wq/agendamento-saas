@@ -120,6 +120,8 @@ export function BookingFlow({
     startsAtUtc: string;
     customerName: string;
     customerEmail: string;
+    payOnSite?: boolean;
+    depositCents?: number;
   } | null>(null);
 
   const {
@@ -293,6 +295,8 @@ export function BookingFlow({
         startsAtUtc: res.booking.startsAtUtc,
         customerName: values.customerName,
         customerEmail: values.customerEmail,
+        payOnSite: res.booking.payOnSite,
+        depositCents: res.booking.depositCents,
       });
       reset();
     });
@@ -351,6 +355,20 @@ export function BookingFlow({
               </span>
             </div>
           </div>
+
+          {confirmedBooking.payOnSite && (
+            <div
+              className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300"
+              data-testid="pay-on-site-notice"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                Pagamento do sinal: seu horário já está confirmado. O sinal de{" "}
+                {formatCurrency(confirmedBooking.depositCents ?? 0)} será pago
+                no local, no dia do atendimento.
+              </span>
+            </div>
+          )}
 
           <div className="flex flex-col gap-2.5 sm:flex-row">
             <a
