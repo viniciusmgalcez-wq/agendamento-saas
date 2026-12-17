@@ -288,6 +288,7 @@ export async function getDashboardData(): Promise<DashboardData | null> {
       ends_at: typed.ends_at,
       status: typed.status,
       payment_expires_at: typed.payment_expires_at ?? null,
+      customer_confirmed_at: typed.customer_confirmed_at ?? null,
       created_at: typed.created_at,
     };
   });

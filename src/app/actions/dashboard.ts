@@ -299,6 +299,7 @@ export async function updateOrganizationAction(
     slug: string;
     description?: string;
     timezone: string;
+    reminders_enabled?: boolean;
   }
 ): Promise<ActionResponse> {
   const parsed = organizationSettingsSchema.safeParse(rawInput);
@@ -306,12 +307,19 @@ export async function updateOrganizationAction(
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   }
 
+  // Persist the reminders toggle only when the caller sent it explicitly,
+  // so other saves of the same action never flip the organization's choice.
+  const withReminders = typeof rawInput.reminders_enabled === "boolean";
+
   if (!isSupabaseConfigured()) {
     const state = getDemoState();
     state.organization.name = parsed.data.name;
     state.organization.slug = parsed.data.slug;
     state.organization.description = parsed.data.description || null;
     state.organization.timezone = parsed.data.timezone;
+    if (withReminders) {
+      state.organization.reminders_enabled = parsed.data.reminders_enabled;
+    }
     state.organization.updated_at = new Date().toISOString();
     revalidatePath("/dashboard");
     revalidatePath(`/agendar/${state.organization.slug}`);
@@ -326,6 +334,9 @@ export async function updateOrganizationAction(
       slug: parsed.data.slug,
       description: parsed.data.description || null,
       timezone: parsed.data.timezone,
+      ...(withReminders
+        ? { reminders_enabled: parsed.data.reminders_enabled }
+        : {}),
     })
     .eq("id", organizationId);
 

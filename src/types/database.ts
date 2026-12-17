@@ -50,6 +50,7 @@ export interface Organization {
   timezone: string;
   plan: PlanType;
   theme_config?: OrganizationThemeConfig;
+  reminders_enabled?: boolean;
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
   created_at: string;
@@ -120,6 +121,7 @@ export interface Appointment {
   ends_at: string;
   status: AppointmentStatus;
   payment_expires_at?: string | null;
+  customer_confirmed_at?: string | null;
   created_at: string;
 }
 

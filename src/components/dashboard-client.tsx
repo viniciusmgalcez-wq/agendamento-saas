@@ -210,6 +210,9 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
   const [orgSlug, setOrgSlug] = useState(initialData.organization.slug);
   const [orgDesc, setOrgDesc] = useState(initialData.organization.description ?? "");
   const [orgTimezone, setOrgTimezone] = useState(initialData.organization.timezone);
+  const [remindersEnabled, setRemindersEnabled] = useState(
+    initialData.organization.reminders_enabled ?? true
+  );
 
   const publicPath = `/agendar/${initialData.organization.slug}`;
 
@@ -458,11 +461,40 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
         slug: orgSlug,
         description: orgDesc,
         timezone: orgTimezone,
+        reminders_enabled: remindersEnabled,
       });
       if (!res.ok) {
         setFeedback({ type: "err", text: res.error ?? "Erro ao salvar organização." });
       } else {
         setFeedback({ type: "ok", text: "Configurações atualizadas com sucesso." });
+      }
+    });
+  };
+
+  const handleToggleReminders = (next: boolean) => {
+    setRemindersEnabled(next);
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await updateOrganizationAction(initialData.organization.id, {
+        name: orgName,
+        slug: orgSlug,
+        description: orgDesc,
+        timezone: orgTimezone,
+        reminders_enabled: next,
+      });
+      if (!res.ok) {
+        setRemindersEnabled(!next);
+        setFeedback({
+          type: "err",
+          text: res.error ?? "Erro ao salvar a configuração de lembretes.",
+        });
+      } else {
+        setFeedback({
+          type: "ok",
+          text: next
+            ? "Lembretes automáticos ativados."
+            : "Lembretes automáticos desativados.",
+        });
       }
     });
   };
@@ -848,6 +880,12 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                                 ? "Concluído"
                                 : "Cancelado"}
                             </Badge>
+                            {apt.customer_confirmed_at && (
+                              <Badge variant="success" className="gap-1">
+                                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                                Cliente confirmou
+                              </Badge>
+                            )}
                           </div>
                           <p className="text-sm text-slate-600 dark:text-slate-300">
                             {apt.service_name}
@@ -1542,6 +1580,29 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
                         className="flex w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                       />
                     </div>
+                    <label
+                      htmlFor="org-reminders"
+                      className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3.5 dark:border-slate-700"
+                    >
+                      <input
+                        id="org-reminders"
+                        type="checkbox"
+                        checked={remindersEnabled}
+                        onChange={(e) => handleToggleReminders(e.target.checked)}
+                        disabled={isPending}
+                        data-testid="reminders-toggle"
+                        className="mt-0.5 h-4 w-4 rounded accent-emerald-600 dark:accent-emerald-400"
+                      />
+                      <div>
+                        <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                          Lembretes automáticos
+                        </span>
+                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                          Enviar lembretes automáticos aos clientes 24h e 2h antes do
+                          horário.
+                        </p>
+                      </div>
+                    </label>
                     <Button type="submit" variant="primary" disabled={isPending}>
                       Salvar configurações
                     </Button>

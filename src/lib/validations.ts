@@ -145,6 +145,7 @@ export const organizationSettingsSchema = z.object({
     ),
   description: z.string().trim().max(300).optional().or(z.literal("")),
   timezone: z.string().min(2).max(64),
+  reminders_enabled: z.boolean().optional().default(true),
 });
 
 export const loginSchema = z.object({
