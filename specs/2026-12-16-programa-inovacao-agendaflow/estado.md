@@ -1,9 +1,9 @@
 Feature: programa-inovacao-agendaflow
-Fase atual: Fase 2 (Pagamento online Stripe) — fase 7/8 CONCLUÍDA: review convergiu na rodada 2 (APROVADO COM RESSALVAS, Low restantes aceitos)
+Fase atual: Fase 2 (Pagamento online Stripe) CONCLUÍDA (fases 1-8 fechadas) — próxima: Fase 3 (Inteligência de agenda) ou orientação do usuário
 Última atualização: 2026-12-17
-Próximo passo: wf-finish — destino do branch e deploy de produção dependem de aprovação explícita do usuário; E2E de produção da Fase 2 só após deploy
-Bloqueios: — (aguardando usuário: aprovar merge/push/deploy)
-Riscos aceitos F2: corrida pagamento×liberação de hold e falha do Checkout com Stripe configurado (pré-existentes, review #5/#6) — candidatos a fase futura; E2E de refund/badge não existe (webhook exige Stripe real)
+Próximo passo: Fase 3 do programa quando o usuário pedir
+Bloqueios: —
+Riscos aceitos F2: corrida pagamento×liberação de hold e falha do Checkout com Stripe configurado (pré-existentes, review rodada 1 #5/#6) — candidatos a fase futura; E2E de refund/badge inexistente (webhook exige Stripe real); usuário vai configurar chaves Stripe/Resend na Vercel depois (instruções no README)
 Riscos aceitos: F2 (job horário cron-job.org a configurar pelo usuário — README), F5 (sem retry), F6 (cast sem índice), F7 (GET mutante, DT-03)
 Retro: fast-forward puxou commit de outra sessão — validar commits esperados antes de mergear; E2E do cron agora existe; Vercel não auto-deploya push (usar `npx vercel deploy --prod` ou religar integração Git)
 Obs: produção atual (fptgcxv2y) inclui Fase 1 + feature sidebar do usuário (5dc4c22); main 26f679e difere só em specs de teste
@@ -23,3 +23,11 @@ Retro: —
 - Limpeza: worktrees de debug removidos; servidores locais parados; WIP sidebar do usuário intocado na árvore (dashboard-sidebar.tsx modificado, não commitado).
 - Retro: (1) o merge fast-forward puxou commit de outra sessão que entrou no branch da fase — validar `git log origin/main..HEAD` contra commits esperados antes de mergear; (2) faltava E2E do cron no ambiente de validação original — agora existe (E2E_CRON_SECRET); (3) nenhum ajuste de skill necessário — mas a integração Git da Vercel não dispara deploy automático: deploys de produção exigem `npx vercel deploy --prod` (ou religar a integração).
 - Candidatos a decisão (orchestration:capri-decisoes): DT-02 (cron horário via agendador externo no Hobby), DT-03 (confirmação por GET com token, risco de prefetch aceito), ciclo de lembretes resetado em cancelar/remarcar (migration 12).
+
+## Fase 8 (wf-finish) — 2026-12-17
+- Validação final: Vitest 98/98, ESLint 0, build 0, E2E local 4/4 (+1 skip esperado do cron).
+- Destino (aprovado pelo usuário): merge fast-forward em main (76804a9..91e201b) + push + deploy Vercel --prod (agendamento-saas-flm3ilm95) a partir de worktree limpo, para não publicar o WIP não-commitado da sidebar do usuário.
+- E2E produção pós-deploy: 3/3 (booking 2, reminders 1) + 1 skip (cron secret).
+- Limpeza: branch feature/fase-2-stripe removido pós-merge; worktree de deploy removido; WIP da sidebar intocado na árvore.
+- Retro: (1) deploy manual via worktree limpo funcionou bem — religar integração Git da Vercel eliminaria o passo manual; (2) o review pegou furo real de autorização (refund de completed via action forjada) que os testes originais não cobriam — o padrão "update condicional + returning" virou o jeito canônico de transição de estado; (3) subagentes precisaram da nota explícita sobre WIP da sidebar em todas as tasks — funcionou, zero contaminação.
+- Candidatos a decisão (orchestration:capri-decisoes): DT-04 (reembolso integral sempre, sem prazo), DT-05 (estado de pagamento em colunas de appointments, sem tabela payments), DT-07 (idempotência de e-mail/refund por transição condicional + coluna de marca), DT-10 (badge derivado por getPaymentBadge).
